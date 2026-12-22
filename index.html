@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>乒乓实验室</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="stage">
+  <canvas id="gl"></canvas>
+  <div id="score" aria-live="polite"><span class="who" id="n0">你</span><b id="p0">0</b><i id="srv"></i><b id="p1">0</b><span class="who" id="n1"></span></div>
+  <div id="incoming"></div>
+  <div id="pop"><strong></strong><span></span></div>
+  <div id="shot"></div>
+  <button id="toggle" aria-label="收起或展开面板">面板</button>
+  <div id="keys">鼠标快速甩动 = 挥拍（往上甩拉上旋，往下甩搓下旋，斜着甩变线）　键盘 <kbd>空格</kbd> 拉 <kbd>K</kbd> 攻 <kbd>L</kbd> 搓 <kbd>I</kbd> 扣，按住 <kbd>←</kbd> <kbd>→</kbd> 变线　<kbd>P</kbd> 暂停</div>
+</div>
+<aside id="side">
+  <section>
+    <div class="seg" id="mode"><button data-v="match">对打</button><button data-v="feed">发球机</button><button data-v="demo">看 AI 对打</button></div>
+  </section>
+  <section id="opp">
+    <h2>对手</h2>
+    <div id="styles"></div>
+    <label class="f"><span>水平</span><input type="range" id="level" min="0" max="4" step="1"><output id="level-o"></output></label>
+  </section>
+  <section id="brain"><h2>对手在想什么</h2><p id="why"></p><ol id="ideas"></ol></section>
+  <section id="feedbox" hidden>
+    <h2>来球</h2>
+    <div class="seg" id="spin"><button data-v="mix">混合</button><button data-v="top">上旋</button><button data-v="back">下旋</button><button data-v="flat">不转</button></div>
+    <label class="f"><span>球速</span><input type="range" id="fspeed" min="0" max="1" step="0.05"><output id="fspeed-o"></output></label>
+  </section>
+  <section>
+    <h2>手感</h2>
+    <div class="seg" id="preset"><button data-v="easy">轻松</button><button data-v="std">标准</button><button data-v="adv">进阶</button><button data-v="raw">纯物理</button></div>
+    <label class="f"><span>拍面辅助</span><input type="range" id="assist" min="0" max="1" step="0.05"><output id="assist-o"></output></label>
+    <label class="f"><span>时间流速</span><input type="range" id="ts" min="0.4" max="1" step="0.05"><output id="ts-o"></output></label>
+    <label class="c"><input type="checkbox" id="cue" checked>显示击球时机圈</label>
+  </section>
+  <section id="phone">
+    <h2>手机球拍 <em id="ph-st"></em></h2>
+    <div id="ph-body"><button id="ph-go" class="btn">连接手机</button><canvas id="qr" hidden></canvas><p id="ph-msg"></p></div>
+  </section>
+  <section id="data"><h2>你的数据</h2><dl id="stats"></dl><button id="copy" class="btn ghost">复制数据</button></section>
+</aside>
+<div id="intro"><div>
+  <h1>乒乓实验室</h1>
+  <p>测试用手机当球拍、靠真实物理对打行不行。</p>
+  <div class="go"><button id="i-phone" class="btn">用手机当球拍</button><button id="i-mouse" class="btn ghost">先用鼠标试试</button><button id="i-demo" class="btn ghost">看 AI 对打</button></div>
+</div></div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

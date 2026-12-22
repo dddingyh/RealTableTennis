@@ -1,0 +1,50 @@
+# 乒乓实验室（Real Table Tennis）
+
+用手机当球拍，和 AI 打乒乓球。这是一个验证引擎的实验页：重点是球的物理、手机挥拍和对手 AI，人物只是简单模型。
+可行性结论和数据见 [docs/FEASIBILITY.md](docs/FEASIBILITY.md)。
+
+## 运行
+
+纯静态网站，不用构建：
+
+```bash
+python3 -m http.server 8000
+```
+
+打开 <http://localhost:8000/>。鼠标甩动、键盘、触屏滑动都能打。
+**用手机当球拍必须是 HTTPS 地址**（浏览器只在 HTTPS 页面开放陀螺仪），部署到 GitHub Pages 后用手机扫页面上的二维码。
+
+## 怎么玩
+
+- 跑位自动。横拍时，手机放在哪一侧，人物就准备正手还是反手；直拍时按来球自动选。
+- 往前上方带 = 上旋，往前下方切 = 下旋，挥得越快球越快越转；拍面和挥拍的左右朝向决定线路。
+- 黄圈是击球点，白圈缩到黄圈大小时就是击球时机。轨迹橙色是上旋，蓝色是下旋。
+- 手感分四档：轻松、标准、进阶、纯物理。“拍面辅助”只修正拍面角度，不改你的挥拍方向和发力习惯；0% 就是完全真实的碰撞。
+- “你的数据”会记录每一拍，并算出**同样的挥拍不加辅助能不能上台**。用真手机打几十拍后点“复制数据”，就是调参最有用的依据。
+
+## 代码
+
+| 路径 | 内容 |
+|---|---|
+| `src/physics/` | 球的飞行、弹跳、球网；球拍碰撞与反解；落点、发球、拍面求解 |
+| `src/game/sim.js` | 规则、跑位、手机挥拍的时机判定和辅助 |
+| `src/game/ai.js`、`styles.js` | 对手的决策、四种风格、五档水平 |
+| `src/controller/` | 手机页：姿态融合、挥拍识别、合成传感器（测试用） |
+| `src/net/` | 手机与电脑的连接（PeerJS，来自 realtennis 仓库） |
+| `src/view/`、`src/main.js` | three.js 画面和界面 |
+
+## 测试
+
+```bash
+for t in physics motion ai; do node tests/$t.test.mjs; done
+```
+
+```bash
+node tests/feasibility.mjs
+```
+
+```bash
+node tests/e2e.mjs
+```
+
+`tests/compare_sports.mjs` 是和网球的物理容错对比；`e2e.mjs` 需要 Playwright 和 Chromium。

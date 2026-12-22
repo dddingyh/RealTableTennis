@@ -1,0 +1,19 @@
+// Browser test: the game page + the real phone page (synthetic IMU through the real sensor pipeline and message protocol, BroadcastChannel link).
+//   node tests/e2e.mjs [outdir]        needs playwright + chromium
+import { createRequire } from 'module'; import { createServer } from 'http'; import { readFile } from 'fs/promises'; import { extname, join, normalize } from 'path'; import { fileURLToPath } from 'url';
+const { chromium } = createRequire('/')('playwright'), ROOT = fileURLToPath(new URL('..', import.meta.url)), OUT = process.argv[2], MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+const srv = createServer(async (q, r) => { try { const f = join(ROOT, normalize(decodeURIComponent(new URL(q.url, 'http://x').pathname)).replace(/\/$/, '/index.html')); r.setHeader('content-type', MIME[extname(f)] || 'application/octet-stream'); r.end(await readFile(f)); } catch (e) { r.statusCode = 404; r.end(); } }); await new Promise((r) => srv.listen(0, r)); const U = `http://localhost:${srv.address().port}/`;
+const br = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'] }), ctx = await br.newContext({ viewport: { width: 760, height: 460 } }), errs = [];
+let bad = 0; const ok = (c, m) => { console.log((c ? '  ok   ' : '  FAIL ') + m); if (!c) bad++; };
+const g = await ctx.newPage(); g.on('pageerror', (e) => errs.push('game: ' + e.message)); await g.goto(U + '?local=1'); await g.waitForFunction(() => window.__lab); await g.evaluate(() => { __lab.cfg.mode = 'feed'; }); await g.click('#i-phone'); await g.waitForFunction(() => __lab.host && __lab.host.controllerUrl);
+const url = await g.evaluate(() => __lab.host.controllerUrl), c = await ctx.newPage(); c.on('pageerror', (e) => errs.push('phone: ' + e.message)); await c.setViewportSize({ width: 390, height: 780 }); await c.goto(url + '&sim=1'); if (OUT) await c.screenshot({ path: OUT + '/phone1.png' }); await c.click('#start'); await c.click('#center', { timeout: 8000 });
+await g.waitForFunction(() => __lab.sim.mode === 'feed' && __lab.view.pose, null, { timeout: 8000 }); ok(true, '手机连上后自动开打，姿态已在串流');
+await g.evaluate(() => { __lab.view.render = () => {}; });                             // software GL is slow here: keep the loop at full speed for the timing part
+// the robot looks at the predicted contact in the game page and tells the phone simulator when to start the stroke
+const bc = 'robot'; await c.evaluate((n) => { new BroadcastChannel(n).onmessage = (e) => __ctl.sim.swing(e.data.k, { speed: 1 }); }, bc);
+await g.evaluate((n) => { const ch = new BroadcastChannel(n); let done = -1; setInterval(() => { const s = __lab.sim, p = s.plan; if (!p || p.out || p.to !== 0 || p.tIdeal === done) return; const top = -p.ideal.w[0] * -1, k = top < -60 ? 'fhLoop' : p.side === 'bh' ? 'bhDrive' : 'fhDrive', lead = (p.tIdeal - s.time) / s.K.timeScale; if (lead < 0.36) { done = p.tIdeal; ch.postMessage({ k }); } }, 5); }, bc);
+await c.waitForTimeout(26000); const r = await g.evaluate(() => ({ st: __lab.sim.stats, shots: __lab.sim.human.shots, bias: __lab.sim.human.bias })); const sh = r.shots, back = sh.filter((s) => s.ok).length, raw = sh.filter((s) => s.rawIn).length;
+ok(r.st.hits >= 0.8 * r.st.swings && r.st.hits >= 6, `挥拍 ${r.st.swings} 次，击中 ${r.st.hits}`); ok(back >= 0.7 * sh.length, `上台 ${back}/${sh.length}（同样挥拍不加辅助：${raw}/${sh.length}）`); console.log('       节奏', Math.round(r.bias), 'ms  挥拍速度', sh.map((s) => s.swing.toFixed(1)).join(' '), ' 种类', sh.map((s) => s.kind).join(' '));
+ok((await c.textContent('#sub')).includes('km/h') || (await c.textContent('#fb')).length > 0, '手机收到击球反馈：' + (await c.textContent('#fb')) + ' ' + (await c.textContent('#sub')));
+if (OUT) await c.screenshot({ path: OUT + '/phone2.png' }); ok(!errs.length, '没有脚本错误 ' + errs.join(' | '));
+await br.close(); srv.close(); console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);

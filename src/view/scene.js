@@ -1,0 +1,99 @@
+// Three.js view of the simulation. Everything visible is read from the sim; nothing here changes the game.
+import * as THREE from '../../vendor/three/three.module.min.js';
+import { TABLE, BALL } from '../config.js';
+import { unit, cross, dot, sub, mul, add, lerp3, clamp } from '../physics/vec.js';
+import { spinParts } from '../physics/solve.js';
+
+const V3 = (a) => new THREE.Vector3(a[0], a[1], a[2]);
+export const SPIN_COLOR = { top: 0xff8a3c, back: 0x43b7ff, flat: 0xf4f1e6 };
+const spinColor = (top) => (top > 700 ? SPIN_COLOR.top : top < -500 ? SPIN_COLOR.back : SPIN_COLOR.flat);
+
+export class View {
+  constructor(canvas) {
+    const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: true }); r.setPixelRatio(Math.min(2, devicePixelRatio)); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.3;
+    const s = this.scene = new THREE.Scene(); s.background = new THREE.Color(0x1a2431); s.fog = new THREE.Fog(0x1a2431, 10, 19);
+    this.cam = new THREE.PerspectiveCamera(40, 1, 0.05, 40); this.camPos = [0, 1.98, 4.25];
+    s.add(new THREE.HemisphereLight(0xdfe9ff, 0x5a2b25, 1.15)); const k = new THREE.DirectionalLight(0xfff3df, 2.3); k.position.set(1.6, 6, 1.8); k.castShadow = true; k.shadow.mapSize.set(2048, 2048); Object.assign(k.shadow.camera, { left: -3.6, right: 3.6, top: 4.5, bottom: -4.5, near: 1, far: 11 }); k.shadow.radius = 4; s.add(k);
+    this.room(); this.table();
+    this.ball = this.makeBall(); s.add(this.ball); this.rackets = [this.makeRacket(), this.makeRacket()]; s.add(...this.rackets); this.rs = [0, 1].map(() => ({ p: null, q: new THREE.Quaternion() }));
+    this.body = this.makeBody(); s.add(this.body); this.trail = this.makeTrail(); s.add(this.trail.mesh);
+    this.marks = []; this.cue = this.makeCue(); s.add(this.cue.g); this.show = { cue: true, trail: true }; this.pose = null; this.resize();
+  }
+  mat(c, rough = 0.7, o = {}) { return new THREE.MeshStandardMaterial({ color: c, roughness: rough, ...o }); }
+  room() {
+    const f = new THREE.Mesh(new THREE.PlaneGeometry(14, 16), this.mat(0x8c2f2a, 0.85)); f.rotation.x = -Math.PI / 2; f.receiveShadow = true; this.scene.add(f);
+    const out = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), this.mat(0x1c2532, 0.95)); out.rotation.x = -Math.PI / 2; out.position.y = -0.01; this.scene.add(out);
+    const wall = this.mat(0x1d3f5c, 0.8), edge = this.mat(0xd9e2ea, 0.6);
+    for (let i = -3; i <= 3; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.76, 0.05), wall); b.position.set(i * 1.98, 0.38, -6.2); b.castShadow = true; this.scene.add(b); const e = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.03, 0.06), edge); e.position.set(i * 1.98, 0.775, -6.2); this.scene.add(e); }
+    for (const x of [-1, 1]) for (let i = -3; i < 4; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.76, 1.94), wall); b.position.set(x * 5.6, 0.38, i * 1.98); this.scene.add(b); }
+  }
+  table() {
+    const g = new THREE.Group(), W = TABLE.halfWidth * 2, L = TABLE.halfLength * 2, top = new THREE.Mesh(new THREE.BoxGeometry(W, 0.03, L), this.mat(0x1f5fa8, 0.42)); top.position.y = TABLE.height - 0.015; top.receiveShadow = top.castShadow = true; g.add(top);
+    const line = (w, l, x, z) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, l), new THREE.MeshStandardMaterial({ color: 0xf6f8fa, roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -2 })); m.rotation.x = -Math.PI / 2; m.position.set(x, TABLE.height + 0.0006, z); m.receiveShadow = true; g.add(m); };
+    line(0.02, L, -W / 2 + 0.01, 0); line(0.02, L, W / 2 - 0.01, 0); line(W, 0.02, 0, -L / 2 + 0.01); line(W, 0.02, 0, L / 2 - 0.01); line(0.004, L, 0, 0);
+    const steel = this.mat(0x222a33, 0.5); for (const z of [-0.85, 0.85]) { for (const x of [-0.5, 0.5]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.73, 0.05), steel); l.position.set(x, 0.365, z); l.castShadow = true; g.add(l); } const b = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.05, 0.05), steel); b.position.set(0, 0.6, z); g.add(b); }
+    const c = document.createElement('canvas'); c.width = 512; c.height = 44; const x = c.getContext('2d'); x.strokeStyle = 'rgba(225,232,240,.6)'; x.lineWidth = 1; for (let i = 0; i <= 512; i += 6) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, 44); x.stroke(); } for (let i = 0; i <= 44; i += 6) { x.beginPath(); x.moveTo(0, i); x.lineTo(512, i); x.stroke(); }
+    const nw = W + 2 * TABLE.netOverhang, t = new THREE.CanvasTexture(c), net = new THREE.Mesh(new THREE.PlaneGeometry(nw, TABLE.netHeight), new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.DoubleSide, depthWrite: false })); net.position.y = TABLE.height + TABLE.netHeight / 2; g.add(net);
+    const tape = new THREE.Mesh(new THREE.BoxGeometry(nw, 0.012, 0.006), this.mat(0xffffff, 0.6)); tape.position.y = TABLE.height + TABLE.netHeight - 0.006; tape.castShadow = true; g.add(tape);
+    for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, TABLE.netHeight + 0.03), steel); p.position.set(s * nw / 2, TABLE.height + TABLE.netHeight / 2 - 0.01, 0); g.add(p); }
+    this.scene.add(g);
+  }
+  makeBall() {                                                         // one orange half so that the spin can be seen
+    const c = document.createElement('canvas'); c.width = 128; c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#fbf8ee'; x.fillRect(0, 0, 128, 64); x.fillStyle = '#f08a2c'; x.fillRect(0, 0, 30, 64); x.fillRect(64, 0, 30, 64);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.SphereGeometry(BALL.radius * 1.3, 24, 16), new THREE.MeshStandardMaterial({ map: t, roughness: 0.45, emissive: 0x8a8272, emissiveIntensity: 0.35 })); m.castShadow = true; m.visible = false; return m;
+  }
+  makeRacket() {
+    const g = new THREE.Group(), sh = new THREE.Shape(); sh.absellipse(0, 0.155, 0.076, 0.082, 0, Math.PI * 2); const ex = (d) => new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: false, curveSegments: 40 });
+    const wood = this.mat(0xc99a62, 0.6), core = new THREE.Mesh(ex(0.006), wood); core.position.z = -0.003; const red = new THREE.Mesh(ex(0.004), this.mat(0xcf2f28, 0.55)); red.position.z = 0.003; const blk = new THREE.Mesh(ex(0.004), this.mat(0x15171b, 0.5)); blk.position.z = -0.007;
+    const h = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.105, 0.022), wood); h.position.y = 0.028; const nk = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.015, 0.03, 20), wood); nk.scale.z = 0.35; nk.position.y = 0.083; const hand = new THREE.Mesh(new THREE.SphereGeometry(0.043, 18, 14), this.mat(0xe0ad86, 0.8)); hand.scale.set(0.95, 1.1, 0.95); hand.position.y = 0.015;
+    for (const m of [core, red, blk, h, nk, hand]) { m.castShadow = true; g.add(m); } g.visible = false; return g;
+  }
+  makeBody() {
+    const g = new THREE.Group(), shirt = this.shirt = this.mat(0xd9483b, 0.8), dark = this.mat(0x1d2733, 0.8), skin = this.mat(0xe0ad86, 0.8), cap = (r, l, m) => { const x = new THREE.Mesh(new THREE.CapsuleGeometry(r, l, 8, 18), m); x.castShadow = true; return x; };
+    const torso = cap(0.17, 0.34, shirt); torso.position.y = 1.14; torso.scale.z = 0.72; const hips = cap(0.15, 0.1, dark); hips.position.y = 0.83; hips.scale.z = 0.8; const head = new THREE.Mesh(new THREE.SphereGeometry(0.115, 24, 18), skin); head.position.y = 1.61; head.scale.set(0.9, 1.08, 0.95); head.castShadow = true;
+    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.121, 24, 14, 0, Math.PI * 2, 0, 1.45), this.mat(0x1a1512, 0.9)); hair.position.y = 1.625; hair.rotation.x = -0.25; g.add(torso, hips, head, hair); g.legs = [-1, 1].map((s) => { const l = cap(0.065, 0.62, dark); l.position.set(s * 0.14, 0.42, 0); g.add(l); return l; });
+    const limb = (r, m) => { const x = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.82, 1, 14), m); x.castShadow = true; this.scene.add(x); return x; }; this.arm = [limb(0.047, shirt), limb(0.038, skin)]; this.off = [limb(0.047, shirt), limb(0.036, skin)]; return g;
+  }
+  makeTrail() { const N = 46, geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 6), 3)); geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(N * 8), 4)); const ix = []; for (let i = 0; i < N - 1; i++) ix.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2); geo.setIndex(ix); const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, side: THREE.DoubleSide, depthWrite: false })); mesh.frustumCulled = false; return { N, pts: [], mesh }; }
+  makeCue() {                                                          // timing cue: the outer ring closes on the inner one exactly when the racket should meet the ball
+    const g = new THREE.Group(), m = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, side: THREE.DoubleSide, depthTest: false }); const a = new THREE.Mesh(new THREE.RingGeometry(0.052, 0.060, 48), m(0xffd35c, 0.95)), b = new THREE.Mesh(new THREE.RingGeometry(0.985, 1, 64), m(0xffffff, 0.9)); g.add(a, b); g.visible = false; g.renderOrder = 5; return { g, a, b };
+  }
+  mark(pos, top) { const m = new THREE.Mesh(new THREE.RingGeometry(0.018, 0.03, 32), new THREE.MeshBasicMaterial({ color: spinColor(top), transparent: true, opacity: 0.95, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(pos[0], pos[1] - BALL.radius + 0.002, pos[2]); this.scene.add(m); this.marks.push({ m, t: 0 }); }
+  setOpponent(color) { this.shirt.color.set(color); }
+  resize() { const c = this.r.domElement, w = c.clientWidth || 1, h = c.clientHeight || 1; this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.fov = clamp(33 * Math.max(1, 1.2 / (w / h)), 33, 70); this.cam.updateProjectionMatrix(); }
+
+  basis(n, side, right) {                                             // racket head to the player's forehand / backhand side, red rubber = forehand
+    const z = side === 'fh' ? n : mul(n, -1); let y = add([right * (side === 'fh' ? 1 : -1), 0, 0], [0, 0.55, 0]); y = unit(sub(y, mul(z, dot(y, z)))); const x = cross(y, z); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V3(x), V3(y), V3(z)));
+  }
+  racketGoal(sim, i) {
+    const p = sim.P[i], r = sim.right(i), f = i ? 1 : -1, ready = { p: [p.x + r * 0.2, 1.0, p.z + f * 0.42], n: unit([0, 0.05, f]), side: 'bh' }, st = p.stroke, t = sim.time;
+    if (sim.phase === 'serve' && sim.server === i) { const b = sim.servePos(i); return { p: [b[0] + r * 0.2, b[1] - 0.02, b[2] - f * 0.14], n: unit([0, 0.5, f]), side: 'fh', fast: 0.2 }; }
+    if (st && t - st.t < 0.42) { const d = t - st.t, k = Math.min(1, d / 0.09), V = st.V, m = Math.min(1, 7 / Math.max(1, Math.hypot(...V))), q = add(st.p, mul(V, m * 0.055 * (1 - Math.exp(-d / 0.05)))), back = clamp((d - 0.16) / 0.26, 0, 1); return { p: lerp3(q, ready.p, back * back), n: unit(lerp3(st.n, ready.n, back)), side: st.side, fast: k < 1 ? 1 : 0.6 }; }
+    let g = null; const pl = sim.plan;
+    if (p.idea && p.idea.r) g = { t: p.idea.c.t, p: p.idea.c.p, n: p.idea.r.inv.n, V: p.idea.r.inv.V, side: p.idea.side }; else if (p.human && pl && !pl.out && pl.to === i) g = { t: pl.tIdeal, p: pl.ideal.p, n: ready.n, V: [0, 1.2, -2.6], side: pl.side };
+    if (!g) return ready; const u = g.t - t, vm = Math.hypot(...g.V) || 1, off = mul(g.V, -Math.min(0.34, 0.08 * vm) / vm);
+    if (u > 0.3) return { p: lerp3(ready.p, add(g.p, off), clamp(1 - (u - 0.3) / 0.35, 0, 1)), n: ready.n, side: g.side, fast: 0.25 };
+    const k = p.human ? 0 : clamp(1 - u / 0.14, 0, 1); return { p: add(g.p, mul(off, 1 - k * k)), n: unit(lerp3(ready.n, g.n, clamp(1 - u / 0.2, 0, 1))), side: g.side, fast: 0.6 };
+  }
+  limbTo(m, a, b) { const d = sub(b, a), l = Math.hypot(...d) || 1e-3; m.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); m.scale.y = l; m.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), V3(mul(d, 1 / l))); }
+  elbow(a, b, l1, l2, out) { const d = sub(b, a), l = Math.min(Math.hypot(...d), l1 + l2 - 0.005) || 0.01, u = unit(d), h = Math.sqrt(Math.max(0, l1 * l1 - ((l1 * l1 - l2 * l2 + l * l) / (2 * l)) ** 2)), o = unit(sub(out, mul(u, dot(out, u)))); return add(add(a, mul(u, (l1 * l1 - l2 * l2 + l * l) / (2 * l))), mul(o, h)); }
+
+  render(sim, dt) {
+    for (const i of [0, 1]) {
+      const g = this.racketGoal(sim, i), s = this.rs[i], R = this.rackets[i]; if (!s.p) s.p = g.p.slice(); const live = i === 0 && sim.P[0].human && this.pose && performance.now() - this.pose.at < 500;
+      s.p = lerp3(s.p, g.p, 1 - Math.exp(-dt * (g.fast >= 1 ? 90 : 10 + 45 * (g.fast ?? 0.1)))); const q = live ? new THREE.Quaternion(...this.pose.q) : this.basis(g.n, g.side, sim.right(i)); s.q.slerp(q, live ? 1 - Math.exp(-dt * 60) : 1 - Math.exp(-dt * (g.fast >= 1 ? 80 : 16)));
+      R.visible = true; R.quaternion.copy(s.q); const c = new THREE.Vector3(0, 0.155, 0).applyQuaternion(s.q); R.position.set(s.p[0] - c.x, s.p[1] - c.y, s.p[2] - c.z);
+    }
+    const o = sim.P[1], B = this.body, h = this.rackets[1].position; B.position.set(o.x, -0.06, o.z - 0.05); B.rotation.set(0.12, (h.x - o.x) * 0.5, 0); const stepA = Math.sin(sim.time * 11) * clamp(Math.abs(o.vx) / 3, 0, 1) * 0.35; B.legs[0].rotation.set(stepA, 0, -0.16); B.legs[1].rotation.set(-stepA, 0, 0.16);
+    const r = sim.right(1), sh = [o.x + r * 0.2, 1.3, o.z + 0.02], el = this.elbow(sh, [h.x, h.y, h.z], 0.3, 0.32, [r * 0.8, -1, -0.3]); this.limbTo(this.arm[0], sh, el); this.limbTo(this.arm[1], el, [h.x, h.y, h.z]);
+    const s2 = [o.x - r * 0.2, 1.3, o.z + 0.02], h2 = [o.x - r * 0.3, 1.02, o.z + 0.3], e2 = this.elbow(s2, h2, 0.28, 0.27, [-r, -1, -0.2]); this.limbTo(this.off[0], s2, e2); this.limbTo(this.off[1], e2, h2);
+    const b = sim.ball, T = this.trail; this.ball.visible = !!b;
+    if (b) { this.ball.position.set(...b.p); const w = Math.hypot(...b.w), a = Math.min(w * dt * sim.K.timeScale * 0.12, 0.6); if (w > 1) this.ball.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(V3(b.w).normalize(), a)); }
+    if (b && sim.phase !== 'serve' && this.show.trail) { const sp = spinParts(b.v, b.w), last = T.pts[0]; if (!last || Math.hypot(...sub(last.p, b.p)) > 0.03) { T.pts.unshift({ p: b.p.slice(), c: new THREE.Color(spinColor(sp.top)) }); if (T.pts.length > T.N) T.pts.pop(); } } else if (T.pts.length) T.pts.pop();
+    const P = T.mesh.geometry.attributes.position, C = T.mesh.geometry.attributes.color, cam = this.cam.position; for (let i = 0; i < T.N; i++) { const q = T.pts[Math.min(i, T.pts.length - 1)], k = Math.max(0, 1 - i / T.N), nx = T.pts[Math.min(i + 1, T.pts.length - 1)]; let u = [0, 0, 0]; if (q && nx && q !== nx) u = mul(unit(cross(sub(q.p, nx.p), sub(q.p, [cam.x, cam.y, cam.z]))), 0.017 * k); const p = q ? q.p : [0, -5, 0]; P.setXYZ(2 * i, p[0] + u[0], p[1] + u[1], p[2] + u[2]); P.setXYZ(2 * i + 1, p[0] - u[0], p[1] - u[1], p[2] - u[2]); const c = q ? q.c : { r: 0, g: 0, b: 0 }, al = i < T.pts.length ? 0.55 * k : 0; C.setXYZW(2 * i, c.r, c.g, c.b, al); C.setXYZW(2 * i + 1, c.r, c.g, c.b, al); } P.needsUpdate = C.needsUpdate = true;
+    this.marks = this.marks.filter((m) => { m.t += dt; m.m.scale.setScalar(1 + m.t * 1.6); m.m.material.opacity = Math.max(0, 0.95 - m.t * 1.1); if (m.t < 0.9) return true; this.scene.remove(m.m); m.m.geometry.dispose(); m.m.material.dispose(); return false; });
+    const pl = sim.plan, q = this.cue, on = this.show.cue && pl && !pl.out && pl.to === 0 && sim.P[0].human && !sim.human.pending && sim.phase === 'rally' && sim.time < pl.tIdeal + 0.12; q.g.visible = !!on; if (on) { const u = Math.max(0, pl.tIdeal - sim.time); q.g.position.set(...pl.ideal.p); q.g.quaternion.copy(this.cam.quaternion); q.b.scale.setScalar(0.06 + u * 0.55); q.b.material.opacity = clamp(1.3 - u * 1.6, 0.12, 0.95); q.a.material.color.set(u < 0.03 ? 0x8dff9a : 0xffd35c); }
+    const me = sim.P[0]; this.camX = (this.camX || 0) + ((sim.P[0].human ? me.x * 0.35 : 0) - (this.camX || 0)) * (1 - Math.exp(-dt * 4)); this.cam.position.set(this.camPos[0] + this.camX, this.camPos[1], this.camPos[2]); this.cam.lookAt(this.camX * 0.6, 1.0, 0);
+    this.r.render(this.scene, this.cam);
+  }
+}

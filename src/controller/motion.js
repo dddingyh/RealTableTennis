@@ -1,0 +1,59 @@
+// Phone motion -> racket motion. DOM-free.
+//   Fusion: gyro integration, gravity keeps the tilt honest (face angle has no drift); the heading has no reference (browsers give no usable compass)
+//           and drifts slowly -> recentre() + slow adaptation here and in the game.
+//   World frame: y up, forward (toward the screen / table) = -z, x = right. Device: x right, y = top of the phone = racket head, z = out of the screen = racket face.
+//   Racket velocity: a short leaky integral of the acceleration (moves of the whole arm) blended with omega x lever (wrist / forearm).
+//   Swing: judged on the racket SPEED toward the table, not on rotation alone. A backswing moves away from the table, so it is not a swing.
+import { add, mul, cross, dot, len, unit, clamp, qmul, qrot, qnorm, qexp, qFromTo } from '../physics/vec.js';
+
+const G = 9.81, D = Math.PI / 180, qyaw = (a) => [0, Math.sin(a / 2), 0, Math.cos(a / 2)];
+export const MOTION = Object.freeze({
+  lever: 0.42, gyroShare: 0.6, head: 0.12, leak: 0.30,     // m, share, m, s
+  start: 0.9, min: 1.35, drop: 0.86, force: 55, cool: 230, preMs: 12,     // m/s, m/s, share of the peak, ms, ms, ms
+  fwdMin: 0.22,                                               // share of the velocity that must point to the table
+});
+export function createMotion(opts = {}) {
+  const C = { ...MOTION, ...opts }; let sign = opts.accSign || 1;
+  let q = null, tPrev = null, wPrev = null, vh = [0, 0, 0], yaw = 0, gate = 0, wantCenter = true, last = null, still = 0;
+  let st = 'idle', pk = null, t0 = 0, pre = false, coolUntil = -1e9, back = 0;
+  const api = {
+    get last() { return last; }, get ready() { return !!q; }, get rejected() { return back; },
+    setAccSign(s) { if (s !== sign) { sign = s; q = null; } }, recenter() { wantCenter = true; },
+    /** sample {t ms, accG:{x,y,z}, rot:{alpha,beta,gamma} deg/s} -> events [{type:'pre'|'swing'}] */
+    push(s) {
+      const ev = [], a = [s.accG.x * sign, s.accG.y * sign, s.accG.z * sign], w = s.rot ? [s.rot.beta * D, s.rot.gamma * D, s.rot.alpha * D] : [0, 0, 0];
+      const dt = tPrev === null ? 0 : clamp((s.t - tPrev) / 1000, 0, 0.1); tPrev = s.t;
+      if (!q) { if (len(a) < 3) return ev; q = qFromTo(unit(a), [0, 1, 0]); }
+      q = qnorm(qmul(q, qexp(wPrev ? mul(add(w, wPrev), 0.5) : w, dt))); wPrev = w;
+      const up = qrot(q, unit(a)), am = len(a), wm = len(w), calm = Math.abs(am - G) < 1.6 && wm < 2.5;                      // gravity correction only when the hand is calm
+      const k = clamp(dt / (calm ? 0.35 : 12), 0, 1), c = cross(up, [0, 1, 0]); q = qnorm(qmul(qexp(c, k), q));
+      still = calm && Math.abs(am - G) < 0.5 && wm < 0.5 ? still + dt : 0;
+      const aw = add(qrot(q, a), [0, -G, 0]), lk = Math.exp(-dt / (still > 0.12 ? 0.05 : C.leak)); vh = [0, 1, 2].map((i) => (vh[i] + aw[i] * dt) * lk);
+      if (wantCenter) { const h = heading(q); if (h !== null) { yaw = h; gate = 0; wantCenter = false; } }
+      const Q = qmul(qyaw(yaw), q), R = (v) => qrot(qyaw(yaw), v), axis = qrot(Q, [0, 1, 0]), n = qrot(Q, [0, 0, 1]), ww = R(qrot(q, w));
+      const vg = cross(ww, mul(axis, C.lever)), va = add(R(vh), cross(ww, mul(axis, C.head)));
+      const V = add(mul(vg, C.gyroShare), mul(va, 1 - C.gyroShare)), sp = len(V), fwd = -V[2] * Math.cos(gate) + V[0] * Math.sin(gate);
+      last = { t: s.t, q: Q, n, axis, V, sp, w: wm / D, fwd: fwd / (sp || 1), side: Math.abs(axis[0]) > 0.35 ? (axis[0] > 0 ? 'R' : 'L') : null };
+      detect(ev);
+      return ev;
+    },
+  };
+  function heading(qq) {                                      // yaw that turns the racket head (or, held upright, the back of the phone) to "forward"
+    for (const ax of [[0, 1, 0], [0, 0, -1]]) { const h = qrot(qq, ax); if (Math.hypot(h[0], h[2]) > 0.45) return Math.atan2(h[0], -h[2]); }
+    return null;
+  }
+  function detect(ev) {
+    const m = last.fwd > C.fwdMin ? last.sp : 0, t = last.t;
+    if (st === 'cool' && t >= coolUntil) st = 'idle';
+    if (st === 'idle') { if (last.sp > C.min && last.fwd < -0.3) last.wasBack = true; if (m > C.start) { st = 'on'; t0 = t; pre = false; pk = null; } }
+    if (st !== 'on') return;
+    if (!pk || m > pk.sp) pk = { ...last };
+    if (!pre && t - t0 >= C.preMs && pk.sp > C.start * 1.1) { pre = true; ev.push({ type: 'pre', ts: t }); }
+    const over = m < C.drop * pk.sp || t - pk.t > C.force;
+    if (over && pk.sp >= C.min) {
+      const hx = Math.atan2(pk.V[0], -Math.min(pk.V[2], -0.2)); gate += clamp(hx - gate, -0.6, 0.6) * 0.06;
+      ev.push({ type: 'swing', ts: pk.t, V: pk.V, n: pk.n, axis: pk.axis, side: pk.side, dps: pk.w, delay: t - pk.t }); st = 'cool'; coolUntil = t + C.cool;
+    } else if (over && m < C.start * 0.8) st = 'idle';
+  }
+  return api;
+}

@@ -1,0 +1,22 @@
+// Phone pipeline on synthetic IMU data: every stroke found once, backswings and fidgeting ignored, face angle and direction measured correctly.
+import assert from 'node:assert';
+import { createMotion } from '../src/controller/motion.js';
+import { PhoneSim, STROKES } from '../src/controller/imu_sim.js';
+import { cross, add, mul, len, dot, unit, elevation } from '../src/physics/vec.js';
+const D = 180 / Math.PI; let bad = 0; const ok = (c, m) => { console.log((c ? '  ok   ' : '  FAIL ') + m); if (!c) bad++; };
+for (const flip of [1, -1]) for (const hz of [60, 100]) for (const name of STROKES) {
+  let found = 0, extra = 0, dFace = [], dV = [], delay = [], sideOk = 0, N = 24, lead = [], sp = [];
+  for (let i = 0; i < N; i++) {
+    const m = createMotion(), s = new PhoneSim({ hz, seed: 11 + i * 7, flip });
+    for (const x of s.advance(600)) m.push(x); m.recenter(); s.b = s.b.map((b) => b * (i % 3)); for (const x of s.advance(200)) m.push(x); s.swing('ready'); for (const x of s.advance(1000)) m.push(x);
+    s.swing(name, { speed: 0.8 + 0.5 * (i / N) }); const tr = [], ev = []; for (const x of s.advance(1600)) { tr.push(x.truth); ev.push(...m.push(x)); }
+    const sw = ev.filter((e) => e.type === 'swing'); if (sw.length) found++; extra += Math.max(0, sw.length - 1); if (!sw.length) continue;
+    const e = sw[0], T = tr.reduce((a, b) => (Math.abs(b.t - e.ts) < Math.abs(a.t - e.ts) ? b : a)), v = add(T.v, cross(T.w, mul(T.axis, 0.12)));
+    dFace.push(Math.abs(elevation(e.n) - elevation(T.n)) * D); delay.push(e.delay); sp.push(len(e.V)); lead.push(e.ts - (ev.find((q) => q.type === 'pre') || e).ts);
+    dV.push(Math.abs(elevation(e.V) - elevation(v)) * D); if ((e.side === 'R') === (name !== 'bhDrive')) sideOk++;
+  }
+  const mean = (a) => a.reduce((x, y) => x + y, 0) / (a.length || 1);
+  ok(found === N && extra === 0 && mean(dFace) < 5 && mean(delay) < 45 && sideOk >= N * 0.9, `${name} ${hz} Hz ${flip > 0 ? '屏幕朝前' : '屏幕朝后'}: 识别 ${found}/${N} 多余 ${extra}，拍面角误差 ${mean(dFace).toFixed(1)}°，挥拍方向误差 ${mean(dV).toFixed(0)}°，速度 ${mean(sp).toFixed(1)} m/s，延迟 ${mean(delay).toFixed(0)} ms，预告提前 ${mean(lead).toFixed(0)} ms，侧别 ${sideOk}/${N}`);
+}
+{ const m = createMotion(); let n = 0; const s = new PhoneSim({ seed: 3 }); s.cur = null; for (let k = 0; k < 40; k++) for (const x of s.advance(500)) { x.accG.x += 1.6 * Math.sin(x.t / 130); x.accG.z += 1.2 * Math.cos(x.t / 170); x.rot.beta += 60 * Math.sin(x.t / 150); n += m.push(x).filter((e) => e.type === 'swing').length; } ok(n === 0, `拿着手机走动、晃动 20 秒：误报 ${n}`); }
+console.log(bad ? `${bad} failed` : 'all passed'); process.exit(bad ? 1 : 0);

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#a3231d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>乒乓球拍</title>
+<link rel="stylesheet" href="css/controller.css">
+</head>
+<body>
+<main id="s-intro" class="screen">
+  <h1>手机就是球拍</h1>
+  <svg viewBox="0 0 220 150" class="grip" aria-label="握法：手握手机下端，顶端是拍头"><g transform="rotate(-24 110 80)"><rect x="82" y="6" width="56" height="112" rx="10" fill="#c8322a" stroke="#f3e6d2" stroke-width="3"/><circle cx="110" cy="14" r="2.4" fill="#f3e6d2"/><path d="M74 92c10-8 62-8 72 2 5 6 4 40-6 48-14 9-48 9-60 0-10-8-12-42-6-50Z" fill="#e2b48c"/><path d="M80 96c22 2 38 0 44-12 3-7 13-6 13 3 0 15-22 24-54 22Z" fill="#edc6a2"/></g></svg>
+  <p>握住手机<b>下端</b>，像握拍柄；顶端是拍头，屏幕和背面是两面胶皮。</p>
+  <div class="row"><span>持拍手</span><div class="seg" id="seg-hand"><button data-v="R">右手</button><button data-v="L">左手</button></div></div>
+  <div class="row"><span>握法</span><div class="seg" id="seg-grip"><button data-v="shake">横拍</button><button data-v="pen">直拍</button></div></div>
+  <label class="row" id="room-row"><span>房间号</span><input id="room" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="电脑上显示的 6 位"></label>
+  <button id="start" class="big">允许动作感应并开始</button>
+  <p id="hint" class="hint"></p>
+</main>
+<main id="s-center" class="screen" hidden>
+  <h1>先对准球台</h1>
+  <p>把手机<b>顶端指向屏幕</b>，保持不动，点一下。<br>之后觉得左右偏了，随时可以重新对准。</p>
+  <button id="center" class="big tall">我正指着屏幕</button>
+</main>
+<main id="s-play" class="screen play" hidden>
+  <header><span id="conn" class="pill">连接中</span><span id="score" class="score">0 : 0</span><button id="pause">暂停</button></header>
+  <section id="card"><div id="fb">挥拍试试</div><div id="sub">往前上方带 = 上旋　往前下方切 = 下旋</div></section>
+  <div id="face"><i></i><span id="face-t"></span></div>
+  <button id="re" class="big">重新对准屏幕</button>
+</main>
+<div id="toast" hidden></div>
+<script type="module" src="src/controller/app.js"></script>
+</body>
+</html>
