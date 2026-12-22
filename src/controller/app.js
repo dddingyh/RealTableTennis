@@ -17,7 +17,7 @@ window.__ctl = { S, motion, get sim() { return sim; } };
 function show(id) { for (const e of document.querySelectorAll('.screen')) e.hidden = e.id !== id; }
 function toast(t) { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => { $('toast').hidden = true; }, 1800); }
 for (const [id, k] of [['seg-hand', 'hand'], ['seg-grip', 'grip']]) {
-  const paint = () => { for (const b of $(id).children) { b.classList.toggle('on', b.dataset.v === S[k]); b.setAttribute('aria-pressed', b.dataset.v === S[k]); } }; paint();
+  const paint = () => { for (const b of $(id).children) { b.classList.toggle('on', b.dataset.v === S[k]); b.setAttribute('aria-pressed', b.dataset.v === S[k]); } if (k === 'grip') $('grip-t').textContent = S.grip === 'pen' ? '直拍：像拿笔一样捏住手机下端，顶端（拍头）朝下。' : '横拍：像握手一样攥住手机下端，顶端是拍头。不懂球就选这个。'; }; paint();
   $(id).onclick = (e) => { const b = e.target.closest('[data-v]'), v = b && b.dataset.v; if (v) { S[k] = v; save(); paint(); hello(); } };
 }
 if (S.room) $('room-row').style.display = 'none';
@@ -36,7 +36,7 @@ function connect() {
     onStatus: (st) => { const ok = st.state === 'connected'; $('conn').className = 'pill' + (ok ? ' ok' : ''); $('conn').textContent = ok ? `已连接${st.rttMs != null ? ' ' + st.rttMs + 'ms' : ''}` : st.message || '连接中'; if (!S.playing) $('hint').textContent = ok ? '已连上电脑' : st.message || '连接中…'; },
     onMessage: (m) => {
       if (m.t === 'fb') feedback(m);
-      else if (m.t === 'state') { $('score').textContent = `${m.you} : ${m.ai}`; S.paused = m.paused; $('pause').textContent = m.paused ? '继续' : '暂停'; if (m.phase === 'serve' && m.youServe && S.phase !== 'serve') { $('card').className = ''; $('fb').textContent = '你发球'; $('sub').textContent = '挥一下就发：往下切 = 下旋，往上带 = 上旋'; } S.phase = m.phase; }
+      else if (m.t === 'state') { $('score').textContent = `${m.you} : ${m.ai}`; S.paused = m.paused; $('pause').textContent = m.paused ? '继续' : '暂停'; if (m.phase === 'serve' && m.youServe && S.phase !== 'serve') { $('card').className = ''; $('fb').textContent = '你发球'; $('sub').innerHTML = '① 球拍往上一抬，把球抛起<br>② 往前挥，打出去'; } S.phase = m.phase; S.youServe = m.youServe; }
       else if (m.t === 'res') buzz(m.won ? [40, 60, 40] : 120);
     } });
 }
@@ -53,7 +53,8 @@ function feedback(m) {
 function feed(s) {
   S.samples++;
   for (const e of motion.push(s)) {
-    if (e.type === 'pre') send({ t: 'swingpre', ts: e.ts + S.off });
+    if (e.type === 'toss') { if (S.phase === 'serve' && S.youServe) send({ t: 'toss', ts: e.ts + S.off }); }
+    else if (e.type === 'pre') send({ t: 'swingpre', ts: e.ts + S.off });
     else { S.swings++; send({ t: 'swing', V: e.V, n: e.n, side: S.grip === 'shake' ? e.side : null, dps: e.dps, ts: e.ts + S.off }); }
   }
   const l = motion.last; if (!l || !S.playing) return;
@@ -64,7 +65,7 @@ function feed(s) {
   }
 }
 // sensor diagnostics travel with the copied data, so that a problem on a particular phone can be seen without having that phone
-setInterval(() => { if (!client) return; const n = performance.now(), hz = (S.samples - (S.dn || 0)) * 1000 / (n - (S.dt || n - 1000)); S.dn = S.samples; S.dt = n; const x = motion.axes; send({ t: 'diag', hz: Math.round(hz), order: x.order, sign: motion.sign, signDone: !!S.signDone, checks: x.checks, errXyz: +x.err.xyz.toFixed(3), errZxy: +x.err.zxy.toFixed(3), swings: S.swings }); }, 2000);
+setInterval(() => { if (!client || document.hidden || S.samples === S.dn) return; const n = performance.now(), hz = (S.samples - (S.dn || 0)) * 1000 / (n - (S.dt || n - 1000)); S.dn = S.samples; S.dt = n; const x = motion.axes; send({ t: 'diag', hz: Math.round(hz), order: x.order, sign: motion.sign, signDone: !!S.signDone, checks: x.checks, errXyz: +x.err.xyz.toFixed(3), errZxy: +x.err.zxy.toFixed(3), err0: +x.err0.toFixed(3), swings: S.swings }); }, 2000);
 function onMotion(e) {
   const a = e.accelerationIncludingGravity, r = e.rotationRate; if (!a || a.x === null) return; const now = performance.now(); let t = e.timeStamp; if (!(t > 0) || Math.abs(t - now) > 500) t = now;
   S.acc = a; feed({ t, accG: { x: a.x, y: a.y, z: a.z }, rot: r ? { alpha: r.alpha || 0, beta: r.beta || 0, gamma: r.gamma || 0 } : null });

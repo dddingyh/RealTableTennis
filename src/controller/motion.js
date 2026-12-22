@@ -11,7 +11,8 @@ import { add, mul, cross, dot, len, unit, clamp, qmul, qrot, qnorm, qexp, qFromT
 export const ORDERS = { xyz: (r) => [r.alpha, r.beta, r.gamma], zxy: (r) => [r.beta, r.gamma, r.alpha] };
 export function createAxisCheck(order = 'xyz') {
   const names = Object.keys(ORDERS), err = Object.fromEntries(names.map((n) => [n, 0])); let g0 = null, pred = null, t0 = 0, tp = 0, n = 0, order_ = order;
-  const C = { get order() { return order_; }, get checks() { return n; }, get err() { return { ...err }; },
+  let e0 = 0;
+  const C = { get err0() { return e0; }, get order() { return order_; }, get checks() { return n; }, get err() { return { ...err }; },
     /** a: acceleration incl. gravity, r: rotationRate. Returns true when the order has just been changed. */
     push(t, a, r) {
       const m = len(a), steady = Math.abs(m - G) < 0.9, dt = clamp((t - tp) / 1000, 0, 0.1); tp = t;
@@ -19,7 +20,7 @@ export function createAxisCheck(order = 'xyz') {
       if (!g0) { g0 = unit(a); pred = Object.fromEntries(names.map((k) => [k, g0])); t0 = t; return false; }
       for (const k of names) { const w = mul(ORDERS[k](r), D); pred[k] = unit(add(pred[k], mul(cross(w, pred[k]), -dt))); }        // a world-fixed vector seen from the turning device
       if (t - t0 < 160) return false;
-      const g = unit(a), d = (u) => Math.hypot(u[0] - g[0], u[1] - g[1], u[2] - g[2]); if (d(g0) > 0.08 || names.some((k) => d(pred[k]) > 0.12)) { for (const k of names) err[k] = err[k] * 0.93 + d(pred[k]); n++; } g0 = null;
+      const g = unit(a), d = (u) => Math.hypot(u[0] - g[0], u[1] - g[1], u[2] - g[2]); if (d(g0) > 0.08 || names.some((k) => d(pred[k]) > 0.12)) { for (const k of names) err[k] = err[k] * 0.93 + d(pred[k]); e0 = e0 * 0.93 + d(g0); n++; } g0 = null;
       const best = names.reduce((x, y) => (err[y] < err[x] ? y : x)); if (n >= 6 && best !== order_ && err[best] < 0.45 * err[order_]) { order_ = best; return true; }
       return false;
     } };
@@ -34,7 +35,7 @@ export const MOTION = Object.freeze({
 export function createMotion(opts = {}) {
   const C = { ...MOTION, ...opts }; let sign = opts.accSign || 1;
   let q = null, tPrev = null, wPrev = null, vh = [0, 0, 0], yaw = 0, gate = 0, wantCenter = true, last = null, still = 0;
-  let st = 'idle', pk = null, t0 = 0, pre = false, coolUntil = -1e9, back = 0;
+  let st = 'idle', pk = null, t0 = 0, pre = false, coolUntil = -1e9, back = 0, lifted = false;
   const axes = createAxisCheck(opts.order);
   const api = {
     get axes() { return axes; }, get sign() { return sign; }, get last() { return last; }, get ready() { return !!q; }, get rejected() { return back; },
@@ -54,6 +55,8 @@ export function createMotion(opts = {}) {
       const vg = cross(ww, mul(axis, C.lever)), va = add(R(vh), cross(ww, mul(axis, C.head)));
       const V = add(mul(vg, C.gyroShare), mul(va, 1 - C.gyroShare)), sp = len(V), fwd = -V[2] * Math.cos(gate) + V[0] * Math.sin(gate);
       last = { t: s.t, q: Q, n, axis, V, sp, w: wm / D, fwd: fwd / (sp || 1), side: Math.abs(axis[0]) > 0.35 ? (axis[0] > 0 ? 'R' : 'L') : null };
+      // lifting the racket (serve toss): straight up, neither forward nor sideways
+      const hz = Math.hypot(V[0], V[2]); if (lifted && V[1] < 0.35) lifted = false; if (!lifted && V[1] > 0.85 && V[1] > 1.15 * hz) { lifted = true; ev.push({ type: 'toss', ts: s.t }); }
       detect(ev);
       return ev;
     },

@@ -9,6 +9,8 @@ import { spinParts } from '../src/physics/solve.js';
 
 const D = Math.PI / 180;
 export const CASUAL = { display: 45, net: 70, jitter: 15, habit: 35, timing: 50, pitch: 9, yaw: 9, speed: 0.2, react: 300, onset: 45 };   // real ms / degrees / share
+// Statistics of the first real session (iPhone, 45 strokes, 2026-12-22): timing +-110 ms, face +-37 deg and unrelated to the incoming spin, 7.7 +- 2.9 m/s, sweeps ~50 deg across the body with hardly any lift.
+export const REAL = { ...CASUAL, timing: 110, pitch: 37, yaw: 20, speed: 0.38, react: 300, real: true };
 export const BEGINNER = { ...CASUAL, timing: 75, pitch: 14, yaw: 14, speed: 0.3, react: 360 };
 
 export function play({ person = CASUAL, seed = 1, seconds = 200, sim: so = {}, aimPlan = true } = {}) {
@@ -21,8 +23,11 @@ export function play({ person = CASUAL, seed = 1, seconds = 200, sim: so = {}, a
     if (at < earliest) { at = earliest + Math.abs(g.gauss(0, 20)); out.late++; }
     const k = Math.max(0.35, 1 + g.gauss(0, person.speed)), back = inTop < -600, push = back && g.chance(0.4);
     const V = push ? [0, -1.8 * k, -1.8 * k] : back ? [0, 4.4 * k, -3 * k] : [0, 2.6 * k, -3.4 * k], p0 = push ? 32 : back ? -4 : -16;
-    const yaw = (aim * 24 + g.gauss(0, person.yaw)) * D; V[0] = Math.tan(yaw * 0.7) * -V[2];
-    cur = { t: s.real + at / 1000, arr: s.real + (at + person.net + g.gauss(0, person.jitter)) / 1000, pre: s.real + (at - person.onset + person.net) / 1000, V, n: fromAngles((p0 + g.gauss(0, person.pitch)) * D, yaw, -1), aim, side, sent: false, preSent: false };
+    const sweep = (side === 'fh' ? -50 : 50) * s.right(0), head = sweep + aim * 28 + g.gauss(0, person.yaw); let pitch = p0 + g.gauss(0, person.pitch);
+    const h0 = Math.hypot(V[2], 0.01), wide = Math.max(-80, Math.min(80, head)) * D; V[0] = Math.sin(wide) * h0 * 1.6; V[2] = -Math.max(0.25 * h0, Math.cos(wide) * h0 * 1.6);
+    if (person.real) { const sp = Math.max(2, 7.7 * (1 + g.gauss(0, person.speed))), el = g.gauss(-6, 20) * D; V[0] = Math.sin(wide) * Math.cos(el) * sp; V[2] = -Math.cos(wide) * Math.cos(el) * sp; V[1] = Math.sin(el) * sp; pitch = g.gauss(-7, person.pitch); }
+    const yaw = (sweep * 0.5 + aim * 24 + g.gauss(0, person.yaw)) * D;
+    cur = { t: s.real + at / 1000, arr: s.real + (at + person.net + g.gauss(0, person.jitter)) / 1000, pre: s.real + (at - person.onset + person.net) / 1000, V, n: fromAngles(Math.max(-75, Math.min(75, pitch)) * D, yaw, -1), aim, side, sent: false, preSent: false };
   };
   while (s.time < seconds) {
     s.step(H);

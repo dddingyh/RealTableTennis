@@ -35,7 +35,8 @@ export function sanitize(m) {
       const V = v3(m.V, 30), n = v3(m.n, 1.01); if (!V || !n || Math.hypot(...n) < 0.5) return null;
       return { t: 'swing', V, n, side: m.side === 'L' || m.side === 'R' ? m.side : null, dps: clamp(num(m.dps), 0, 5000), ts: num(m.ts) };
     }
-    case 'diag': return { t: 'diag', hz: clamp(num(m.hz), 0, 1000), order: str(m.order), sign: num(m.sign), signDone: !!m.signDone, checks: num(m.checks), errXyz: num(m.errXyz), errZxy: num(m.errZxy), swings: num(m.swings) };
+    case 'diag': return { t: 'diag', hz: clamp(num(m.hz), 0, 1000), order: str(m.order), sign: num(m.sign), signDone: !!m.signDone, checks: num(m.checks), errXyz: num(m.errXyz), errZxy: num(m.errZxy), err0: num(m.err0), swings: num(m.swings) };
+    case 'toss': return { t: 'toss', ts: num(m.ts) };
     case 'swingpre': return { t: 'swingpre', ts: num(m.ts) };
     case 'btn': return ['pause', 'recenter'].includes(m.id) ? { t: 'btn', id: m.id, ts: num(m.ts) } : null;
     case 'pose':        // fused orientation, ~60 Hz on the unreliable channel

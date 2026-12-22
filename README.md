@@ -16,7 +16,8 @@ python3 -m http.server 8000
 
 ## 怎么玩
 
-- 跑位自动。横拍时，手机放在哪一侧，人物就准备正手还是反手；直拍时按来球自动选。
+- 发球：球拍往上一抬把球抛起，再往前挥打出去；没打到会接住重抛，不丢分。
+- 跑位自动。正反手看你往哪边挥；靠近身体的球，手机放在哪一侧就准备哪一侧。来球提示会写该用正手还是反手，用错了球会变弱。
 - 往前上方带 = 上旋，往前下方切 = 下旋，挥得越快球越快越转；拍面和挥拍的左右朝向决定线路。
 - 黄圈是击球点，白圈缩到黄圈大小时就是击球时机。轨迹橙色是上旋，蓝色是下旋。
 - 手感分四档：轻松、标准、进阶、纯物理。“拍面辅助”只修正拍面角度，不改你的挥拍方向和发力习惯；0% 就是完全真实的碰撞。
@@ -36,7 +37,7 @@ python3 -m http.server 8000
 ## 测试
 
 ```bash
-for t in physics motion ai; do node tests/$t.test.mjs; done
+for t in physics motion play ai; do node tests/$t.test.mjs; done
 ```
 
 ```bash
@@ -52,6 +53,14 @@ node tests/sensor_e2e.mjs
 ```
 
 `sensor_e2e.mjs` 用浏览器仿真的真实传感器事件检查手机页的轴向；`tests/compare_sports.mjs` 是和网球的物理容错对比；两个 e2e 需要 Playwright 和 Chromium。
+
+## 发布前
+
+改过 `src/` 或 `css/` 后运行一次，给文件加版本号，避免手机混用新旧文件：
+
+```bash
+node tools/stamp.mjs
+```
 
 ## 真手机实测
 

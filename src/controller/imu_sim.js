@@ -18,12 +18,13 @@ const slerp = (a, b, u) => { let d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a
 // key poses per stroke: [time s, head yaw, head elevation, face elevation, hand x, y, z]; contact ~ the middle of the forward leg
 const K = {
   ready: [[0, 0, 20, 0], [0.3, 16, 20, 0], [0.5, 30, 20, 0], [0.8, 40, 20, 0]],                 // from "pointing at the screen" (recentring) to the ready position
+  lift: [[0, 40, 20, 0], [0.10, 40, 18, 0, 0, -0.03, 0], [0.34, 38, 34, 0, 0, 0.26, -0.02], [0.8, 40, 20, 0]],                 // serve toss
   fhDrive: [[0, 40, 20, 0], [0.26, 118, 8, -12, 0.30, -0.10, 0.22], [0.44, 22, 38, -20, -0.02, 0.18, -0.24], [0.85, 40, 20, 0]],
   fhLoop: [[0, 40, 20, 0], [0.30, 122, -22, -18, 0.28, -0.32, 0.22], [0.47, 25, 62, -26, -0.02, 0.36, -0.14], [0.95, 40, 20, 0]],
   bhDrive: [[0, 40, 20, 0], [0.26, -100, 5, -12, -0.10, -0.06, 0.12], [0.42, -20, 35, -18, 0.08, 0.14, -0.26], [0.85, 40, 20, 0]],
   push: [[0, 40, 20, 0], [0.26, 75, 40, 34, 0.12, 0.18, 0.10], [0.46, 60, 2, 42, 0.05, -0.08, -0.26], [0.9, 40, 20, 0]],
 };
-export const STROKES = Object.keys(K).filter((k) => k !== 'ready');
+export const STROKES = Object.keys(K).filter((k) => k !== 'ready' && k !== 'lift');
 export class PhoneSim {
   constructor({ hz = 60, seed = 1, noise = 1, bias = 0.6, flip = 1, order = 'xyz' } = {}) { this.order = order; this.dt = 1000 / hz; this.t = 0; this.next = 0; this.cur = null; this.flip = flip; this.s = seed; this.noise = noise; this.b = [bias, -bias * 0.7, bias * 0.5]; this.last = null; }
   rnd() { this.s = (this.s * 16807) % 2147483647; return this.s / 2147483647 - 0.5; }

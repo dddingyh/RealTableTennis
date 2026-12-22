@@ -8,7 +8,7 @@ import { bounce } from '../physics/ball.js';
 import { len, rotAxis, clamp, unit, cross } from '../physics/vec.js';
 import { SHOT_CN, SERVE_CN } from './styles.js';
 
-const D = Math.PI / 180, skill = (me) => (me.style.steady ? { ...me.level, face: me.level.face * me.style.steady } : me.level);
+const D = Math.PI / 180, skill = (me, rally = 0) => { const hot = 1 + clamp((rally - 4) * 0.012, 0, 0.12); return { ...me.level, face: me.level.face * (me.style.steady || 1), pace: me.level.pace * hot, racket: me.level.racket * hot }; };         // long rallies heat up
 // speed (m/s), topspin (rpm), sidespin, depth |z| of the target, needs(ctx)
 const SHOTS = {
   drive: { sp: 9.5, top: 1900, side: 0, z: 1.08, clear: 0.05 },
@@ -50,7 +50,7 @@ export function contactOptions(plan) {
 
 /** Generator: yields between ideas so that the thinking is spread over the AI's reaction time (no dropped frames). Returns the decision. */
 export function* decide(sim, i) {
-  const me = sim.P[i], opp = sim.P[1 - i], st = me.style, lv = skill(me), K = sim.K, dirZ = i === 0 ? -1 : 1, plan = sim.plan, rng = sim.rng, mem = me.memory, t0 = sim.time;
+  const me = sim.P[i], opp = sim.P[1 - i], st = me.style, lv = skill(me, sim.rally), K = sim.K, dirZ = i === 0 ? -1 : 1, plan = sim.plan, rng = sim.rng, mem = me.memory, t0 = sim.time;
   const cands = [];
   for (const c of contactOptions(plan)) {
     const lead = Math.max(0, c.t - t0 - lv.react * (sim.serveReturn ? 0.6 : 1)), inS = spinParts(c.v, c.w), inSpeed = len(c.v), dist = Math.abs(c.p[2]) - TABLE.halfLength;

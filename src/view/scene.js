@@ -15,7 +15,7 @@ export class View {
     this.cam = new THREE.PerspectiveCamera(40, 1, 0.05, 40); this.camPos = [0, 1.98, 4.25];
     s.add(new THREE.HemisphereLight(0xdfe9ff, 0x5a2b25, 1.15)); const k = new THREE.DirectionalLight(0xfff3df, 2.3); k.position.set(1.6, 6, 1.8); k.castShadow = true; k.shadow.mapSize.set(2048, 2048); Object.assign(k.shadow.camera, { left: -3.6, right: 3.6, top: 4.5, bottom: -4.5, near: 1, far: 11 }); k.shadow.radius = 4; s.add(k);
     this.room(); this.table();
-    this.ball = this.makeBall(); s.add(this.ball); this.rackets = [this.makeRacket(), this.makeRacket()]; s.add(...this.rackets); this.rs = [0, 1].map(() => ({ p: null, q: new THREE.Quaternion() }));
+    this.ball = this.makeBall(); s.add(this.ball); this.rackets = [this.makeRacket(), this.makeRacket()]; s.add(...this.rackets); this.rs = [0, 1].map(() => ({ p: null, v: [0, 0, 0], q: new THREE.Quaternion() })); this.kick = 0; this.sparks = [];
     this.body = this.makeBody(); s.add(this.body); this.trail = this.makeTrail(); s.add(this.trail.mesh);
     this.marks = []; this.cue = this.makeCue(); s.add(this.cue.g); this.show = { cue: true, trail: true }; this.pose = null; this.resize();
   }
@@ -59,6 +59,10 @@ export class View {
     const g = new THREE.Group(), m = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, side: THREE.DoubleSide, depthTest: false }); const a = new THREE.Mesh(new THREE.RingGeometry(0.052, 0.060, 48), m(0xffd35c, 0.95)), b = new THREE.Mesh(new THREE.RingGeometry(0.985, 1, 64), m(0xffffff, 0.9)); g.add(a, b); g.visible = false; g.renderOrder = 5; return { g, a, b };
   }
   mark(pos, top) { const m = new THREE.Mesh(new THREE.RingGeometry(0.018, 0.03, 32), new THREE.MeshBasicMaterial({ color: spinColor(top), transparent: true, opacity: 0.95, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(pos[0], pos[1] - BALL.radius + 0.002, pos[2]); this.scene.add(m); this.marks.push({ m, t: 0 }); }
+  /** Hit feedback: a flash at the ball and a short push of the camera, by the strength of the hit (0..1). */
+  impact(pos, k) {
+    const m = new THREE.Mesh(new THREE.RingGeometry(0.03, 0.042, 36), new THREE.MeshBasicMaterial({ color: k > 0.6 ? 0xffd35c : 0xffffff, transparent: true, depthTest: false })); m.position.set(...pos); this.scene.add(m); this.sparks.push({ m, t: 0, k }); this.kick = Math.max(this.kick, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : k);
+  }
   setOpponent(color) { this.shirt.color.set(color); }
   resize() { const c = this.r.domElement, w = c.clientWidth || 1, h = c.clientHeight || 1; this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.fov = clamp(33 * Math.max(1, 1.2 / (w / h)), 33, 70); this.cam.updateProjectionMatrix(); }
 
@@ -67,11 +71,15 @@ export class View {
   }
   racketGoal(sim, i) {
     const p = sim.P[i], r = sim.right(i), f = i ? 1 : -1, ready = { p: [p.x + r * 0.2, 1.0, p.z + f * 0.42], n: unit([0, 0.05, f]), side: 'bh' }, st = p.stroke, t = sim.time;
-    if (sim.phase === 'serve' && sim.server === i) { const b = sim.servePos(i); return { p: [b[0] + r * 0.2, b[1] - 0.02, b[2] - f * 0.14], n: unit([0, 0.5, f]), side: 'fh', fast: 0.2 }; }
+    if (sim.phase === 'serve' && sim.server === i && sim.ball) {              // the racket is right behind the ball and goes up with it
+      const b = sim.ball.p, up = b[1] - sim.servePos(i)[1]; return { p: [b[0] + r * 0.015, b[1] - 0.03 - Math.min(0.1, Math.max(0, up) * 0.35), b[2] - f * (0.13 + Math.min(0.12, Math.max(0, up) * 0.4))], n: unit([0, 0.35, f]), side: 'fh', fast: 0.5 };
+    }
+    // the player's racket stays around the place of the last stroke between two balls instead of running back to the middle
+    if (p.human && st) { const k = clamp((t - st.t - 0.25) / 1.3, 0, 1) * 0.55; ready.p = [st.p[0] + (ready.p[0] - st.p[0]) * k, 1.0, Math.max(1.5, st.p[2] + (ready.p[2] - st.p[2]) * 0.6)]; ready.side = st.side; }
     if (st && t - st.t < 0.42) { const d = t - st.t, k = Math.min(1, d / 0.09), V = st.V, m = Math.min(1, 7 / Math.max(1, Math.hypot(...V))), q = add(st.p, mul(V, m * 0.055 * (1 - Math.exp(-d / 0.05)))), back = clamp((d - 0.16) / 0.26, 0, 1); return { p: lerp3(q, ready.p, back * back), n: unit(lerp3(st.n, ready.n, back)), side: st.side, fast: k < 1 ? 1 : 0.6 }; }
     let g = null; const pl = sim.plan;
     if (p.idea && p.idea.r) g = { t: p.idea.c.t, p: p.idea.c.p, n: p.idea.r.inv.n, V: p.idea.r.inv.V, side: p.idea.side }; else if (p.human && pl && !pl.out && pl.to === i) g = { t: pl.tIdeal, p: pl.ideal.p, n: ready.n, V: [0, 1.2, -2.6], side: pl.side };
-    if (!g) return ready; const u = g.t - t, vm = Math.hypot(...g.V) || 1, off = mul(g.V, -Math.min(0.34, 0.08 * vm) / vm);
+    if (!g) return ready; if (p.human) { const u = g.t - t, vm = 2.9; return { p: add(g.p, [0, -0.05, clamp(0.05 + u * 0.5, 0.1, 0.24)]), n: ready.n, side: g.side, track: clamp(u * 0.42, 0.055, 0.2) }; } const u = g.t - t, vm = Math.hypot(...g.V) || 1, off = mul(g.V, -Math.min(0.34, 0.08 * vm) / vm);
     if (u > 0.3) return { p: lerp3(ready.p, add(g.p, off), clamp(1 - (u - 0.3) / 0.35, 0, 1)), n: ready.n, side: g.side, fast: 0.25 };
     const k = p.human ? 0 : clamp(1 - u / 0.14, 0, 1); return { p: add(g.p, mul(off, 1 - k * k)), n: unit(lerp3(ready.n, g.n, clamp(1 - u / 0.2, 0, 1))), side: g.side, fast: 0.6 };
   }
@@ -81,8 +89,12 @@ export class View {
   render(sim, dt) {
     for (const i of [0, 1]) {
       const g = this.racketGoal(sim, i), s = this.rs[i], R = this.rackets[i]; if (!s.p) s.p = g.p.slice(); const live = i === 0 && sim.P[0].human && this.pose && performance.now() - this.pose.at < 500;
-      s.p = lerp3(s.p, g.p, 1 - Math.exp(-dt * (g.fast >= 1 ? 90 : 10 + 45 * (g.fast ?? 0.1)))); const q = live ? new THREE.Quaternion(...this.pose.q) : this.basis(g.n, g.side, sim.right(i)); s.q.slerp(q, live ? 1 - Math.exp(-dt * 60) : 1 - Math.exp(-dt * (g.fast >= 1 ? 80 : 16)));
-      R.visible = true; R.quaternion.copy(s.q); const c = new THREE.Vector3(0, 0.155, 0).applyQuaternion(s.q); R.position.set(s.p[0] - c.x, s.p[1] - c.y, s.p[2] - c.z);
+      if (i === 0 && sim.P[0].human) {                                       // critically damped spring: continuous speed, no jumps; only the hit itself is quick
+        const T = g.fast >= 1 ? 0.028 : g.track ?? (g.fast ? 0.07 : 0.24), w = 2 / T, d = sub(s.p, g.p), e = Math.exp(-w * dt); for (let c = 0; c < 3; c++) { const tmp = (s.v[c] + w * d[c]) * dt; s.v[c] = (s.v[c] - w * tmp) * e; s.p[c] = g.p[c] + (d[c] + tmp) * e; }
+        if (live && !(g.fast >= 1)) { const ax = new THREE.Vector3(0, 1, 0).applyQuaternion(new THREE.Quaternion(...this.pose.q)).x; this.lean = (this.lean || 0) + (clamp(ax, -1, 1) * 0.07 - (this.lean || 0)) * (1 - Math.exp(-dt * 7)); }
+      } else s.p = lerp3(s.p, g.p, 1 - Math.exp(-dt * (g.fast >= 1 ? 90 : 10 + 45 * (g.fast ?? 0.1))));
+      const q = live ? new THREE.Quaternion(...this.pose.q) : this.basis(g.n, g.side, sim.right(i)); s.q.slerp(q, live ? 1 - Math.exp(-dt * 60) : 1 - Math.exp(-dt * (g.fast >= 1 ? 80 : 16)));
+      R.visible = true; R.quaternion.copy(s.q); const c = new THREE.Vector3(0, 0.155, 0).applyQuaternion(s.q); R.position.set(s.p[0] - c.x + (live && sim.phase !== 'serve' && !(g.fast >= 1) ? this.lean || 0 : 0), s.p[1] - c.y, s.p[2] - c.z);
     }
     const o = sim.P[1], B = this.body, h = this.rackets[1].position; B.position.set(o.x, -0.06, o.z - 0.05); B.rotation.set(0.12, (h.x - o.x) * 0.5, 0); const stepA = Math.sin(sim.time * 11) * clamp(Math.abs(o.vx) / 3, 0, 1) * 0.35; B.legs[0].rotation.set(stepA, 0, -0.16); B.legs[1].rotation.set(-stepA, 0, 0.16);
     const r = sim.right(1), sh = [o.x + r * 0.2, 1.3, o.z + 0.02], el = this.elbow(sh, [h.x, h.y, h.z], 0.3, 0.32, [r * 0.8, -1, -0.3]); this.limbTo(this.arm[0], sh, el); this.limbTo(this.arm[1], el, [h.x, h.y, h.z]);
@@ -92,8 +104,9 @@ export class View {
     if (b && sim.phase !== 'serve' && this.show.trail) { const sp = spinParts(b.v, b.w), last = T.pts[0]; if (!last || Math.hypot(...sub(last.p, b.p)) > 0.03) { T.pts.unshift({ p: b.p.slice(), c: new THREE.Color(spinColor(sp.top)) }); if (T.pts.length > T.N) T.pts.pop(); } } else if (T.pts.length) T.pts.pop();
     const P = T.mesh.geometry.attributes.position, C = T.mesh.geometry.attributes.color, cam = this.cam.position; for (let i = 0; i < T.N; i++) { const q = T.pts[Math.min(i, T.pts.length - 1)], k = Math.max(0, 1 - i / T.N), nx = T.pts[Math.min(i + 1, T.pts.length - 1)]; let u = [0, 0, 0]; if (q && nx && q !== nx) u = mul(unit(cross(sub(q.p, nx.p), sub(q.p, [cam.x, cam.y, cam.z]))), 0.017 * k); const p = q ? q.p : [0, -5, 0]; P.setXYZ(2 * i, p[0] + u[0], p[1] + u[1], p[2] + u[2]); P.setXYZ(2 * i + 1, p[0] - u[0], p[1] - u[1], p[2] - u[2]); const c = q ? q.c : { r: 0, g: 0, b: 0 }, al = i < T.pts.length ? 0.55 * k : 0; C.setXYZW(2 * i, c.r, c.g, c.b, al); C.setXYZW(2 * i + 1, c.r, c.g, c.b, al); } P.needsUpdate = C.needsUpdate = true;
     this.marks = this.marks.filter((m) => { m.t += dt; m.m.scale.setScalar(1 + m.t * 1.6); m.m.material.opacity = Math.max(0, 0.95 - m.t * 1.1); if (m.t < 0.9) return true; this.scene.remove(m.m); m.m.geometry.dispose(); m.m.material.dispose(); return false; });
+    this.sparks = this.sparks.filter((f) => { f.t += dt; f.m.quaternion.copy(this.cam.quaternion); f.m.scale.setScalar(1 + f.t * (8 + 22 * f.k)); f.m.material.opacity = Math.max(0, (0.5 + 0.5 * f.k) * (1 - f.t * 5)); if (f.t < 0.2) return true; this.scene.remove(f.m); f.m.geometry.dispose(); f.m.material.dispose(); return false; });
     const pl = sim.plan, q = this.cue, on = this.show.cue && pl && !pl.out && pl.to === 0 && sim.P[0].human && !sim.human.pending && sim.phase === 'rally' && sim.time < pl.tIdeal + 0.12; q.g.visible = !!on; if (on) { const u = Math.max(0, pl.tIdeal - sim.time); q.g.position.set(...pl.ideal.p); q.g.quaternion.copy(this.cam.quaternion); q.b.scale.setScalar(0.06 + u * 0.55); q.b.material.opacity = clamp(1.3 - u * 1.6, 0.12, 0.95); q.a.material.color.set(u < 0.03 ? 0x8dff9a : 0xffd35c); }
-    const me = sim.P[0]; this.camX = (this.camX || 0) + ((sim.P[0].human ? me.x * 0.35 : 0) - (this.camX || 0)) * (1 - Math.exp(-dt * 4)); this.cam.position.set(this.camPos[0] + this.camX, this.camPos[1], this.camPos[2]); this.cam.lookAt(this.camX * 0.6, 1.0, 0);
+    const me = sim.P[0]; this.camX = (this.camX || 0) + ((sim.P[0].human ? me.x * 0.35 : 0) - (this.camX || 0)) * (1 - Math.exp(-dt * 4)); this.kick *= Math.exp(-dt * 9); this.cam.position.set(this.camPos[0] + this.camX, this.camPos[1] + this.kick * 0.012, this.camPos[2] - this.kick * 0.07); this.cam.lookAt(this.camX * 0.6, 1.0, 0);
     this.r.render(this.scene, this.cam);
   }
 }

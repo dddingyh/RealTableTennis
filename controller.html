@@ -6,17 +6,15 @@
 <meta name="theme-color" content="#a3231d">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>乒乓球拍</title>
-<link rel="stylesheet" href="css/controller.css">
+<link rel="stylesheet" href="css/controller.css?v=8376681f">
+<script type="importmap">{"imports":{"./src/audio/sfx.js":"./src/audio/sfx.js?v=8376681f","./src/config.js":"./src/config.js?v=8376681f","./src/controller/app.js":"./src/controller/app.js?v=8376681f","./src/controller/imu_sim.js":"./src/controller/imu_sim.js?v=8376681f","./src/controller/motion.js":"./src/controller/motion.js?v=8376681f","./src/game/ai.js":"./src/game/ai.js?v=8376681f","./src/game/rng.js":"./src/game/rng.js?v=8376681f","./src/game/sim.js":"./src/game/sim.js?v=8376681f","./src/game/styles.js":"./src/game/styles.js?v=8376681f","./src/input/desktop.js":"./src/input/desktop.js?v=8376681f","./src/main.js":"./src/main.js?v=8376681f","./src/net/client.js":"./src/net/client.js?v=8376681f","./src/net/host.js":"./src/net/host.js?v=8376681f","./src/net/protocol.js":"./src/net/protocol.js?v=8376681f","./src/net/transport.js":"./src/net/transport.js?v=8376681f","./src/physics/ball.js":"./src/physics/ball.js?v=8376681f","./src/physics/racket.js":"./src/physics/racket.js?v=8376681f","./src/physics/solve.js":"./src/physics/solve.js?v=8376681f","./src/physics/vec.js":"./src/physics/vec.js?v=8376681f","./src/view/scene.js":"./src/view/scene.js?v=8376681f","./vendor/three/three.module.min.js":"./vendor/three/three.module.min.js?v=8376681f"}}</script>
 </head>
 <body>
 <main id="s-intro" class="screen">
   <h1>手机就是球拍</h1>
-  <p>选你习惯的握法，不懂球就用横拍。</p>
-  <div id="seg-grip" class="grips">
-    <button data-v="shake"><svg viewBox="0 0 120 130" aria-hidden="true"><g transform="rotate(18 60 70)"><path d="M53 70h14v44H53z" fill="#c99a62"/><ellipse cx="60" cy="42" rx="31" ry="34" fill="#d5382f" stroke="#c99a62" stroke-width="3"/><path d="M50 72h20l-5 10H55z" fill="#c99a62"/><rect x="40" y="82" width="40" height="11" rx="5.5" fill="#edc6a2"/><rect x="40" y="93" width="39" height="11" rx="5.5" fill="#e6bb94"/><rect x="42" y="104" width="35" height="11" rx="5.5" fill="#edc6a2"/><rect x="46" y="62" width="12" height="30" rx="6" transform="rotate(-24 52 77)" fill="#e6bb94"/></g></svg><b>横拍（推荐）</b><small>像握手一样攥住下端，拍头朝上朝前。现在大多数选手这样打</small></button>
-    <button data-v="pen"><svg viewBox="0 0 120 130" aria-hidden="true"><g transform="rotate(200 60 65)"><path d="M53 70h14v44H53z" fill="#c99a62"/><ellipse cx="60" cy="42" rx="31" ry="34" fill="#d5382f" stroke="#c99a62" stroke-width="3"/><path d="M50 72h20l-5 10H55z" fill="#c99a62"/><rect x="34" y="66" width="13" height="36" rx="6.5" transform="rotate(38 40 84)" fill="#edc6a2"/><rect x="73" y="66" width="13" height="36" rx="6.5" transform="rotate(-38 80 84)" fill="#e6bb94"/></g></svg><b>直拍</b><small>像拿笔一样捏住下端，拍头朝下。现在用的人少</small></button>
-  </div>
-  <div class="row"><span>持拍手</span><div class="seg" id="seg-hand"><button data-v="R">右手</button><button data-v="L">左手</button></div></div>
+  <p id="grip-t"></p>
+  <div class="row"><span>握法</span><div class="seg" id="seg-grip"><button type="button" data-v="shake">横拍</button><button type="button" data-v="pen">直拍</button></div></div>
+  <div class="row"><span>持拍手</span><div class="seg" id="seg-hand"><button type="button" data-v="R">右手</button><button type="button" data-v="L">左手</button></div></div>
   <label class="row" id="room-row"><span>房间号</span><input id="room" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="电脑上显示的 6 位"></label>
   <button id="start" class="big">允许动作感应并开始</button>
   <p id="hint" class="hint"></p>
@@ -31,6 +29,6 @@
   <div class="handle"><span>手握这里</span></div><span id="conn" class="pill">连接中</span>
 </main>
 <div id="toast" hidden></div>
-<script type="module" src="src/controller/app.js"></script>
+<script type="module" src="src/controller/app.js?v=8376681f"></script>
 </body>
 </html>
