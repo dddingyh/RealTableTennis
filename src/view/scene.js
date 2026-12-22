@@ -10,22 +10,27 @@ export const SPIN_COLOR = { top: 0xff8a3c, back: 0x43b7ff, flat: 0xf4f1e6 };
 const spinColor = (top, c = SPIN_COLOR) => (top > 700 ? c.top : top < -500 ? c.back : c.flat);
 
 export class View {
-  /** art: 'cartoon' | 'anime' | 'lab' (the plain engine-test look) */
-  constructor(canvas, art = 'cartoon', opponent = 'looper') {
+  /** art: 'real' | 'anime' | 'lab' (the plain engine-test look, also shown while a finished look is loading) */
+  constructor(canvas, art = 'real', opponent = 'looper', onLoad = () => {}) {
+    this.onLoad = onLoad;
     const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: true }); r.setPixelRatio(Math.min(2, devicePixelRatio)); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
     this.cam = new THREE.PerspectiveCamera(40, 1, 0.05, 40); this.camPos = [0, 1.98, 4.25]; this.show = { cue: true, trail: true }; this.pose = null; this.opponent = opponent; this.color = 0xd9483b;
     this.rs = [0, 1].map(() => ({ p: null, v: [0, 0, 0], q: new THREE.Quaternion() })); this.kick = 0; this.sparks = []; this.marks = [];
-    this.setArt(art);
+    this.build('lab'); this.setArt(art);
   }
-  /** Build a look from scratch; can be switched at any time during play. */
-  setArt(name) {
-    if (this.art) this.art.dispose(); if (this.scene) this.scene.traverse((o) => { if (o.isLight && o.shadow) o.shadow.dispose(); if (o.geometry) o.geometry.dispose(); for (const m of [].concat(o.material || [])) { if (m.map) m.map.dispose(); m.dispose(); } });
-    const s = this.scene = new THREE.Scene(); this.artName = name; this.art = null; this.sparks = []; this.marks = [];
+  /** Switch the look at any time during play. Finished looks load first; play goes on in the old picture meanwhile. */
+  async setArt(name) {
+    const id = this.artId = (this.artId || 0) + 1; this.wanted = name; if (name === 'lab') { this.onLoad(null); this.build('lab'); return; }
+    const got = new Map(); try { this.onLoad({ name, k: 0 }); const art = await createArt(name, this.r, this.opponent, (u, n, t) => { got.set(u, [n, t || 5e6]); let a = 0, b = 0; for (const [x, y] of got.values()) { a += x; b += y; } if (id === this.artId) this.onLoad({ name, k: a / b }); }); if (id !== this.artId) { art.dispose(); return; } this.build(name, art); if (this.opponent) art.setOpponent(this.opponent); this.onLoad(null); } catch (e) { console.warn('look not loaded', e); if (id === this.artId) this.onLoad({ name, error: true }); }
+  }
+  build(name, art = null) {
+    if (this.art) this.art.dispose(); if (this.scene) this.scene.traverse((o) => { if (o.isLight && o.shadow) o.shadow.dispose(); if (o.geometry) o.geometry.dispose(); for (const m of [].concat(o.material || [])) { for (const t of [...Object.values(m), ...Object.values(m.uniforms || {}).map((u) => u && u.value)]) if (t && t.isTexture) t.dispose(); m.dispose(); } });
+    const s = this.scene = art ? art.scene : new THREE.Scene(); this.artName = name; this.art = art; this.sparks = []; this.marks = [];
     if (name === 'lab') {
       this.r.toneMapping = THREE.ACESFilmicToneMapping; this.r.toneMappingExposure = 1.3; s.background = new THREE.Color(0x1a2431); s.fog = new THREE.Fog(0x1a2431, 10, 19);
       s.add(new THREE.HemisphereLight(0xdfe9ff, 0x5a2b25, 1.15)); const k = new THREE.DirectionalLight(0xfff3df, 2.3); k.position.set(1.6, 6, 1.8); k.castShadow = true; k.shadow.mapSize.set(2048, 2048); Object.assign(k.shadow.camera, { left: -3.6, right: 3.6, top: 4.5, bottom: -4.5, near: 1, far: 11 }); k.shadow.radius = 4; s.add(k);
       this.room(); this.table(); this.ball = this.makeBall(); this.rackets = [this.makeRacket(), this.makeRacket()]; this.body = this.makeBody(); s.add(this.body); this.shirt.color.set(this.color);
-    } else { this.art = createArt(name, s, this.r, this.opponent); this.ball = this.art.ball; this.rackets = this.art.rackets; this.body = null; }
+    } else { this.ball = this.art.ball; this.rackets = this.art.rackets; this.body = null; }
     s.add(this.ball, ...this.rackets); this.trail = this.makeTrail(); s.add(this.trail.mesh); this.cue = this.makeCue(); s.add(this.cue.g); this.resize();
   }
   spinColor(top) { return spinColor(top, this.art ? this.art.spin : SPIN_COLOR); }
@@ -77,7 +82,7 @@ export class View {
     const m = new THREE.Mesh(new THREE.RingGeometry(0.03, 0.042, 36), new THREE.MeshBasicMaterial({ color: k > 0.6 ? 0xffd35c : 0xffffff, transparent: true, depthTest: false })); m.position.set(...pos); this.scene.add(m); this.sparks.push({ m, t: 0, k }); this.kick = Math.max(this.kick, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : k);
   }
   setOpponent(color, key) { this.color = color; if (this.shirt) this.shirt.color.set(color); if (key && key !== this.opponent) { this.opponent = key; if (this.art) this.art.setOpponent(key); } }
-  resize() { const c = this.r.domElement, w = c.clientWidth || 1, h = c.clientHeight || 1; this.r.setSize(w, h, false); this.cam.aspect = w / h; const f = this.art ? ART_CAMERA.fov : 33; this.cam.fov = clamp(f * Math.max(1, 1.2 / (w / h)), f, 72); this.cam.updateProjectionMatrix(); }
+  resize() { const c = this.r.domElement, w = c.clientWidth || 1, h = c.clientHeight || 1; this.r.setSize(w, h, false); this.cam.aspect = w / h; if (this.art) this.art.film.size(w, h); const f = this.art ? ART_CAMERA.fov : 33; this.cam.fov = clamp(f * Math.max(1, 1.2 / (w / h)), f, 72); this.cam.updateProjectionMatrix(); }
 
   basis(n, side, right) {                                             // racket head to the player's forehand / backhand side, red rubber = forehand
     const z = side === 'fh' ? n : mul(n, -1); let y = add([right * (side === 'fh' ? 1 : -1), 0, 0], [0, 0.55, 0]); y = unit(sub(y, mul(z, dot(y, z)))); const x = cross(y, z); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V3(x), V3(y), V3(z)));
@@ -118,7 +123,7 @@ export class View {
       const q = live ? new THREE.Quaternion(...this.pose.q) : this.basis(g.n, g.side, sim.right(i)); s.q.slerp(q, live ? 1 - Math.exp(-dt * 60) : 1 - Math.exp(-dt * (g.fast >= 1 ? 80 : 16)));
       R.visible = true; R.quaternion.copy(s.q); const c = new THREE.Vector3(0, 0.155, 0).applyQuaternion(s.q); R.position.set(s.p[0] - c.x, s.p[1] - c.y, s.p[2] - c.z);
     }
-    if (this.art) { for (const R of this.rackets) R.updateMatrixWorld(true); this.art.update(sim, dt); } else this.dummy(sim);
+    if (this.art) { for (const R of this.rackets) R.updateMatrixWorld(true); this.art.update(sim, dt, this.cam); } else this.dummy(sim);
     const b = sim.ball, T = this.trail; this.ball.visible = !!b;
     if (b) { this.ball.position.set(...b.p); const w = Math.hypot(...b.w), a = Math.min(w * dt * sim.K.timeScale * 0.12, 0.6); if (w > 1) this.ball.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(V3(b.w).normalize(), a)); }
     if (b && sim.phase !== 'serve' && this.show.trail) { const sp = spinParts(b.v, b.w), last = T.pts[0]; if (!last || Math.hypot(...sub(last.p, b.p)) > 0.03) { T.pts.unshift({ p: b.p.slice(), c: new THREE.Color(this.spinColor(sp.top)) }); if (T.pts.length > T.N) T.pts.pop(); } } else if (T.pts.length) T.pts.pop();
@@ -127,6 +132,6 @@ export class View {
     this.sparks = this.sparks.filter((f) => { f.t += dt; f.m.quaternion.copy(this.cam.quaternion); f.m.scale.setScalar(1 + f.t * (8 + 22 * f.k)); f.m.material.opacity = Math.max(0, (0.5 + 0.5 * f.k) * (1 - f.t * 5)); if (f.t < 0.2) return true; this.scene.remove(f.m); f.m.geometry.dispose(); f.m.material.dispose(); return false; });
     const pl = sim.plan, q = this.cue, on = this.show.cue && pl && !pl.out && pl.to === 0 && sim.P[0].human && !sim.human.pending && sim.phase === 'rally' && sim.time < pl.tIdeal + 0.12; q.g.visible = !!on; if (on) { const u = Math.max(0, pl.tIdeal - sim.time); q.g.position.set(...pl.ideal.p); q.g.quaternion.copy(this.cam.quaternion); q.b.scale.setScalar(0.06 + u * 0.55); q.b.material.opacity = clamp(1.3 - u * 1.6, 0.12, 0.95); q.a.material.color.set(u < 0.03 ? 0x8dff9a : 0xffd35c); }
     const me = sim.P[0]; this.camX = (this.camX || 0) + ((sim.P[0].human ? me.x * 0.35 : 0) - (this.camX || 0)) * (1 - Math.exp(-dt * 4)); this.kick *= Math.exp(-dt * 9); this.cam.position.set(this.camPos[0] + this.camX, this.camPos[1] + this.kick * 0.012, this.camPos[2] - this.kick * 0.07); this.cam.lookAt(this.camX * 0.6, this.art ? ART_CAMERA.look : 1.0, 0);
-    this.r.render(this.scene, this.cam);
+    if (this.art) this.art.film.render(this.scene, this.cam, dt); else this.r.render(this.scene, this.cam);
   }
 }

@@ -1,0 +1,14 @@
+# 人物素材来源和授权
+
+| 文件 | 来源 | 授权 | 改动 |
+|---|---|---|---|
+| `real/*.glb` | [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox)：Sports_Male_02 / 03 / 04、Sports_Female_02 | MIT，见 `LICENSE.rocketbox` | 转成 GLB、压缩贴图、重画球衣（去掉原来的虚构赞助商和号码） |
+| `real/crowd.webp` | Microsoft Rocketbox：Adults 系列 13 人 | MIT | 摆成坐姿后渲染成图片 |
+| `anime/looper.vrm`、`speed.vrm` | VRoid Studio 示例模型 HairSample_Male、Sakurada Fumiriya（pixiv） | CC0 | 压缩贴图；游戏里给上衣染色 |
+| `anime/chopper.vrm` | VRM1_Constraint_Twist_Sample，(c) 2022 pixiv Inc. | [VRM Public License 1.0](https://vrm.dev/licenses/1.0/)，允许修改和再分发 | 同上 |
+| `anime/tricky.vrm` | VRoid Studio 示例模型 AvatarSample_C（VRoid / pixiv） | [VRoid 示例模型使用条件](https://vroid.pixiv.help/hc/en-us/articles/4402394424089) | 压缩贴图 |
+| `anime/students.webp` | VRoid Studio 示例模型 Sendagaya Shino（CC0）、AvatarSample_A（同上使用条件） | 见左 | 摆姿势后渲染成图片 |
+
+授权信息取自模型文件内的元数据和 [madjin/vrm-samples](https://github.com/madjin/vrm-samples) 的说明。
+AvatarSample_A / C 的使用条件网页没有逐条核对过，正式商用前请打开确认，或换成 CC0 的模型。
+场馆、球台、球网和球拍由本仓库代码生成。处理脚本在 `tools/assets/`。

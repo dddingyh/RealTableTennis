@@ -1,34 +1,44 @@
-// Art styles. createArt fills an empty scene with a complete look; the simulation and the camera logic stay in ../scene.js.
-import { THREE, V, Kit, loft, tex } from './kit.js';
-import { Character, LOOKS } from './character.js';
-import { clubHall, schoolGym } from './venues.js';
+// The two finished looks. Characters and textures are real assets (see assets/CREDITS.md) and load on demand; until they are there the view keeps showing what it had.
+import { THREE, V, makeTable, makeBall, makeRacket } from './kit.js';
+import { loadHuman, armOnly, fadeArm, trimSkin } from './human.js';
+import { arena, gym, contact } from './places.js';
+import { Film } from './film.js';
 
 export const ARTS = {
-  cartoon: { name: '卡通', venue: clubHall, bg: 0xfbe9c8, fog: [0xfbe9c8, 14, 30], tone: ['NeutralToneMapping', 1.0], table: { top: 0x0f4796, edge: 0x123566, frame: 0x39424e }, spin: { top: 0xff7a2f, back: 0x18a0e8, flat: 0xffffff } },
-  anime: { name: '动漫', venue: schoolGym, bg: 0x6a5a9a, fog: [0xe8a878, 16, 40], tone: ['NoToneMapping', 1], table: { top: 0x2f6fd0, edge: 0x24428c, frame: 0x3a3f58 }, spin: { top: 0xff6a2a, back: 0x2ac0ff, flat: 0xffffff } },
+  real: { name: '真实', place: arena, table: { top: 0x0a3a84, edge: 0x081d3c, frame: 0x101318, accent: 0xb9bec8, brand: 'TABLE TENNIS' }, env: 'dark', ball: 0.30, spin: { top: 0xff8a3c, back: 0x49b6ff, flat: 0xf4f1e6 }, arm: 'speed',
+    film: { exposure: 1.06, curve: 0, bloom: [0.30, 0.65, 1.3], focus: 8.8, range: 6.5, blur: 7, vignette: 0.42, sat: 1.05, contrast: 1.05, lift: [0.004, 0.006, 0.014], gain: [1.01, 1.0, 0.985], grain: 0.022 } },
+  anime: { name: '日漫', place: gym, table: { top: 0x0c3c84, edge: 0x123062, frame: 0x2b323c, accent: 0xd8dde4, brand: '', glare: 0.22 }, env: 'day', ball: 0.45, spin: { top: 0xff7a2a, back: 0x18b4ff, flat: 0xffffff }, arm: 'speed',
+    film: { exposure: 0.90, curve: 1, bloom: [0.22, 0.8, 0.95], focus: 7.4, range: 7, blur: 7, vignette: 0.16, sat: 1.16, contrast: 1.12, lift: [0.012, 0.020, 0.045], gain: [1.0, 1.0, 1.0], grain: 0.008 } },
 };
-export const ART_CAMERA = { fov: 36, look: 1.2 };
+export const ART_CAMERA = { fov: 34, look: 1.16 };
+const TINT = { chopper: [/Tops.*CLOTH/i, 0x3fae86, 0x1f6b62], looper: [/Tops.*CLOTH/i, 0xf4584f, 0xb02a48] };                    // club colours for the plain white tops
+const COVERED = { looper: ['handL', 'handR', 'thumbL', 'thumbR', 'indexL', 'indexR', 'middleL', 'middleR', 'ringL', 'ringR', 'littleL', 'littleR', 'faL', 'faR', 'neck', 'head'], chopper: ['uaL', 'uaR', 'faL', 'faR', 'handL', 'handR', 'thumbL', 'thumbR', 'indexL', 'indexR', 'middleL', 'middleR', 'ringL', 'ringR', 'littleL', 'littleR', 'neck', 'head', 'ulL', 'ulR', 'llL', 'llR', 'footL', 'footR'] };
 
-export function createArt(name, scene, renderer, styleKey) {
-  const A = ARTS[name], k = new Kit(name); scene.background = new THREE.Color(A.bg); scene.fog = new THREE.Fog(...A.fog); renderer.toneMapping = THREE[A.tone[0]]; renderer.toneMappingExposure = A.tone[1];
-  if (!k.cel) {                                                          // soft studio reflections for the smooth materials
-    const e = new THREE.Scene(), put = (c, w, h, at) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide })); m.position.set(...at); m.lookAt(0, 0, 0); e.add(m); }; e.background = new THREE.Color(0xcfc3b2); put(new THREE.Color(3, 3, 3.2), 9, 4, [0, 5, -7]); put(new THREE.Color(2.4, 2.3, 2.1), 8, 8, [0, 9, 0]); put(0x6a4a34, 30, 30, [0, -5, 0]); const p = new THREE.PMREMGenerator(renderer), rt = p.fromScene(e, 0.03); scene.environment = rt.texture; p.dispose(); k.env = rt;
-  }
-  const venue = A.venue(k, scene); scene.add(k.table(A.table)); const sh = k.blob(2.5, 3.7, k.cel ? 0.34 : 0.42, k.cel ? '70,20,60' : '10,40,45'); sh.position.y = 0.008; scene.add(sh);
-  const foot = k.blob(0.95, 0.75, 0.42, k.cel ? '70,20,60' : '10,40,45'); foot.position.y = 0.009; scene.add(foot);
-  let opp = null; const look = (key) => { if (opp) { scene.remove(opp.g); opp.g.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); } }); } opp = new Character(k, scene, LOOKS[key] || LOOKS.looper); }; look(styleKey);
-  const ball = k.ball(), rackets = [k.racket({ skin: 0xefbd96 }), k.racket({ skin: (LOOKS[styleKey] || LOOKS.looper).skin })];
-  // the player's own forearm: runs out of the picture instead of ending in the air
-  const fade = tex(8, 128, (x) => { const q = x.createLinearGradient(0, 0, 0, 128); q.addColorStop(0, 'rgba(255,255,255,0)'); q.addColorStop(0.45, 'rgba(255,255,255,1)'); q.addColorStop(1, 'rgba(255,255,255,1)'); x.fillStyle = q; x.fillRect(0, 0, 8, 128); }); const fm = k.mat(0xefbd96, { map: fade, alpha: 0.999 }); fm.transparent = true; const fore = k.mesh(loft([[0.01, 0.022, 0.02], [-0.1, 0.03, 0.026], [-0.55, 0.043, 0.04], [-1, 0.046, 0.044]], { seg: 20, cap: false }), fm, { cast: true }), cuff = k.mesh(loft([[-0.02, 0.0325, 0.029], [0.02, 0.0325, 0.029]], { seg: 20 }), 0xffffff, { ink: 0.0026 }); scene.add(fore, cuff);
-  const trail = { mark: 1 }; void trail; let mood = 0;
+function environment(kind, renderer) {                                 // what glossy things reflect
+  const e = new THREE.Scene(), put = (c, w, h, at) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide })); m.position.set(...at); m.lookAt(0, 0, 0); e.add(m); }, C = (r, g, b) => new THREE.Color(r, g, b);
+  if (kind === 'dark') { e.background = C(0.012, 0.016, 0.03); for (let i = -2; i <= 2; i++) for (const z of [-4, 0, 4]) put(C(9, 9.4, 10), 1.5, 0.7, [i * 2.4, 6, z]); put(C(0.4, 0.9, 2.4), 16, 1.2, [0, 0.6, -8]); put(C(0.10, 0.02, 0.025), 30, 30, [0, -3, 0]); } else { e.background = C(0.75, 0.80, 0.85); put(C(3.4, 4.0, 4.8), 18, 6, [0, 4, -8]); put(C(0.62, 0.42, 0.26), 30, 30, [0, -3, 0]); put(C(1.2, 1.2, 1.15), 20, 20, [0, 9, 0]); }
+  const p = new THREE.PMREMGenerator(renderer), rt = p.fromScene(e, 0.02); p.dispose(); e.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); return rt;
+}
+async function human(name, key, base, prog) {
+  const h = await loadHuman(name, key, base, prog); if (name === 'anime') { if (COVERED[key]) trimSkin(h, COVERED[key]); const T = TINT[key]; for (const q of h.meshes) for (const m of [].concat(q.material)) { if (T && T[0].test(m.name) && m.uniforms && m.uniforms.litFactor) { m.uniforms.litFactor.value.set(T[1]); m.uniforms.shadeColorFactor.value.set(T[2]); } if (m.uniforms && m.uniforms.giEqualizationFactor) m.uniforms.giEqualizationFactor.value = 0.9; } }
+  else for (const q of h.meshes) for (const m of [].concat(q.material)) { m.envMapIntensity = 0.55; if (m.normalScale) m.normalScale.set(0.9, 0.9); }
+  return h;
+}
+export async function createArt(name, renderer, styleKey, prog) {
+  const A = ARTS[name], base = new URL('../../../assets/', import.meta.url).href, [opp0, own] = await Promise.all([human(name, styleKey, base, prog), human(name, A.arm, base, prog)]);
+  const scene = new THREE.Scene(), env = environment(A.env, renderer); scene.environment = env.texture; const place = A.place(scene, base), table = makeTable(A.table); scene.add(table); const under = contact(2.6, 3.9, name === 'real' ? 0.55 : 0.38), foot = contact(1.15, 0.8, name === 'real' ? 0.6 : 0.42); scene.add(under, foot);
+  const ball = makeBall(A.ball), rackets = [makeRacket(), makeRacket()], film = new Film(renderer, A.film); let opp = opp0, key = styleKey, dead = false; scene.add(opp.root); let hand = null, fade = null; const arm = (h) => { armOnly(own, h); fade = fadeArm(own, 0.09, 0.14); hand = h; scene.add(own.root); };
+  const q = new THREE.Quaternion(), p = V(), body = { x: 0, z: 2, vx: 0, vz: 0 };
   return {
-    A, k, ball, rackets, spin: A.spin,
-    setOpponent(key) { look(key); }, cheer: venue.cheer,
-    event(e, sim) { if (e.type === 'point') { opp.feel(e.winner === 1 ? 'happy' : 'sad', 1.7); venue.cheer(Math.min(1, 0.45 + e.rally * 0.07)); } else if (e.type === 'hit' && e.speed > 13) venue.cheer(0.3); mood = sim.time; },
-    update(sim, dt) {
-      const o = sim.P[1], R = rackets[1], w = V(...R.wrist).applyMatrix4(R.matrixWorld); opp.pose(o, sim.right(1), w, sim.ball && sim.ball.p, dt); foot.position.x = o.x; foot.position.z = o.z - 0.05; venue.update(sim, dt);
-      const N = rackets[0], a = V(...N.wrist).applyMatrix4(N.matrixWorld), me = sim.P[0], r = sim.right(0), el = V(me.x + r * 0.34, 0.86, Math.max(me.z + 0.05, a.z + 0.2)), d = el.sub(a), hand = V(0, -1, 0).applyQuaternion(N.quaternion); d.normalize().addScaledVector(hand, 0.55).normalize(); fore.visible = cuff.visible = me.human; fore.position.copy(a); fore.quaternion.setFromUnitVectors(V(0, -1, 0), d); fore.scale.set(1, 0.3, 1); cuff.position.copy(a).addScaledVector(d, 0.045); cuff.quaternion.copy(fore.quaternion);
+    A, scene, ball, rackets, film, spin: A.spin, cheer: place.cheer,
+    async setOpponent(k) { if (k === key) return; key = k; const h = await human(name, k, base, prog); if (dead || key !== k) return; scene.remove(opp.root); for (const o of opp.meshes) { o.geometry.dispose(); for (const m of [].concat(o.material)) { for (const t of [...Object.values(m), ...Object.values(m.uniforms || {}).map((u) => u && u.value)]) if (t && t.isTexture) t.dispose(); m.dispose(); } } opp = h; scene.add(opp.root); },
+    event(e) { if (e.type === 'point') { opp.feel(e.winner === 1 ? 'happy' : 'sad', 1.8); place.cheer(Math.min(1, 0.45 + e.rally * 0.07)); } },
+    update(sim, dt, cam) {
+      const o = sim.P[1]; opp.pose(o, o.hand === 'L' ? 'L' : 'R', { q: q.copy(rackets[1].quaternion), p: p.copy(rackets[1].position) }, sim.ball && sim.ball.p, dt, 1); foot.position.x = o.x; foot.position.z = o.z - 0.12;
+      const me = sim.P[0], h = me.hand === 'L' ? 'L' : 'R'; if (!hand) arm(h); own.root.visible = me.human; if (me.human) { const k = { q: rackets[0].quaternion, p: rackets[0].position }, G = own.grip(h, k.q, k.p), sg = h === 'R' ? 1 : -1;          // only hand and forearm are shown: the unseen body goes where this grip is comfortable
+        body.x = G.wrist.x - G.f.x * 0.26 - sg * 0.17; body.z = G.wrist.z + 0.36 - Math.min(0, G.f.z) * 0.1; own.root.position.set(0, 0, 0); own.root.updateMatrixWorld(true); own.pose(body, h, k, null, dt, -1); const off = G.wrist.clone().sub(own.at(own.B['hand' + h])); own.root.position.copy(off); own.root.updateMatrixWorld(true); cam.updateMatrixWorld(true); fade.value.copy(own.at(own.B['hand' + h])).applyMatrix4(cam.matrixWorldInverse); }
+      place.update(sim, dt);
     },
-    dispose() { k.ramp.dispose(); k.env && k.env.dispose(); scene.environment = null; },
+    dispose() { dead = true; env.dispose(); film.dispose(); if (place.mirror) place.mirror.dispose(); },
   };
 }

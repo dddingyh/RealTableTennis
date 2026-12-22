@@ -8,11 +8,11 @@ import { createRemoteHost, drawQR } from './net/host.js';
 
 const $ = (id) => document.getElementById(id), qs = new URLSearchParams(location.search), KEY = 'realtabletennis.lab.v1';
 const PRESET = { easy: [0.97, 0.6], std: [0.94, 0.68], adv: [0.86, 0.85], raw: [0, 0.7] };
-let cfg = { mode: 'match', style: 'looper', level: 1, assist: 0.94, ts: 0.68, spin: 'mix', fspeed: 0.4, cue: true, art: 'cartoon', bias: DEFAULTS.BIAS0 }; try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { /* */ }
+let cfg = { mode: 'match', style: 'looper', level: 1, assist: 0.94, ts: 0.68, spin: 'mix', fspeed: 0.4, cue: true, art: 'real', bias: DEFAULTS.BIAS0 }; try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { /* */ }
 if (!STYLES[cfg.style]) cfg.style = 'looper';
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) { /* */ } };
-{ const a = qs.get('art'); if (['cartoon', 'anime', 'lab'].includes(a)) cfg.art = a; }
-const view = new View($('gl'), cfg.art, cfg.style), fx = createFx($('fx')), artUi = () => { document.body.dataset.art = cfg.art; }; artUi(); let sim, host = null, hand = 'R', started = false, inMode = '鼠标 / 键盘', diag = null, logShots = [];
+{ const a = qs.get('art'); if (['real', 'anime', 'lab'].includes(a)) cfg.art = a; } if (!['real', 'anime', 'lab'].includes(cfg.art)) cfg.art = 'real';
+const view = new View($('gl'), cfg.art, cfg.style, (l) => { const e = $('art-st'); e.textContent = !l ? '' : l.error ? '画面素材加载失败，请检查网络后再点一次' : `正在加载画面 ${Math.round(l.k * 100)}%`; document.body.classList.toggle('loading', !!(l && !l.error)); if (!l) document.body.dataset.art = view.artName; }), fx = createFx($('fx')), artUi = () => {}; let sim, host = null, hand = 'R', started = false, inMode = '鼠标 / 键盘', diag = null, logShots = [];
 
 function newSim() {
   if (sim) keepShots(); const other = { looper: 'chopper', chopper: 'looper', speed: 'tricky', tricky: 'speed' }[cfg.style];
