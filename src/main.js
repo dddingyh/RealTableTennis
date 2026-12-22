@@ -2,20 +2,22 @@ import { Sim, DEFAULTS } from './game/sim.js';
 import { STYLES, LEVELS, SHOT_CN } from './game/styles.js';
 import { View } from './view/scene.js';
 import { attachDesktop } from './input/desktop.js';
+import { createFx } from './ui/fx.js';
 import { sfx, unlock } from './audio/sfx.js';
 import { createRemoteHost, drawQR } from './net/host.js';
 
 const $ = (id) => document.getElementById(id), qs = new URLSearchParams(location.search), KEY = 'realtabletennis.lab.v1';
 const PRESET = { easy: [0.97, 0.6], std: [0.94, 0.68], adv: [0.86, 0.85], raw: [0, 0.7] };
-let cfg = { mode: 'match', style: 'looper', level: 1, assist: 0.94, ts: 0.68, spin: 'mix', fspeed: 0.4, cue: true, bias: DEFAULTS.BIAS0 }; try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { /* */ }
+let cfg = { mode: 'match', style: 'looper', level: 1, assist: 0.94, ts: 0.68, spin: 'mix', fspeed: 0.4, cue: true, art: 'cartoon', bias: DEFAULTS.BIAS0 }; try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { /* */ }
 if (!STYLES[cfg.style]) cfg.style = 'looper';
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) { /* */ } };
-const view = new View($('gl')); let sim, host = null, hand = 'R', started = false, inMode = '鼠标 / 键盘', diag = null, logShots = [];
+{ const a = qs.get('art'); if (['cartoon', 'anime', 'lab'].includes(a)) cfg.art = a; }
+const view = new View($('gl'), cfg.art, cfg.style), fx = createFx($('fx')), artUi = () => { document.body.dataset.art = cfg.art; }; artUi(); let sim, host = null, hand = 'R', started = false, inMode = '鼠标 / 键盘', diag = null, logShots = [];
 
 function newSim() {
   if (sim) keepShots(); const other = { looper: 'chopper', chopper: 'looper', speed: 'tricky', tricky: 'speed' }[cfg.style];
   sim = new Sim({ mode: started ? cfg.mode : 'demo', seed: (Math.random() * 1e9) | 0, styles: [other, cfg.style], levels: [Math.max(2, cfg.level), started ? cfg.level : 3], hands: [hand, 'R'], feed: { spin: cfg.spin, speed: cfg.fspeed }, tuning: { ASSIST: cfg.assist, timeScale: cfg.ts, BIAS0: cfg.bias } });
-  view.setOpponent(STYLES[cfg.style].color); $('ideas').innerHTML = ''; $('why').textContent = ''; $('shot').innerHTML = ''; paintScore(); window.__lab = { sim, view, cfg, get host() { return host; } };
+  view.setOpponent(STYLES[cfg.style].color, cfg.style); $('ideas').innerHTML = ''; $('why').textContent = ''; $('shot').innerHTML = ''; paintScore(); window.__lab = { sim, view, cfg, get host() { return host; } };
 }
 function keepShots() { logShots.push(...sim.human.shots); if (logShots.length > 600) logShots = logShots.slice(-600); }
 const allShots = () => [...logShots, ...sim.human.shots];
@@ -26,6 +28,7 @@ const paintMode = seg('mode', 'mode', () => { modeUi(); newSim(); });
 seg('spin', 'spin', () => { sim.feedCfg.spin = cfg.spin; });
 function modeUi() { $('feedbox').hidden = cfg.mode !== 'feed'; $('opp').hidden = cfg.mode === 'feed'; $('brain').hidden = cfg.mode === 'feed'; $('data').hidden = cfg.mode === 'demo'; }
 $('styles').innerHTML = Object.entries(STYLES).map(([k, s]) => `<button data-v="${k}"><b>${s.name}</b><small>${s.tag}</small></button>`).join('');
+seg('art', 'art', () => { artUi(); view.setArt(cfg.art); });
 const paintStyles = seg('styles', 'style', () => newSim());
 function slider(id, k, fmt, fn) { const i = $(id), o = $(id + '-o'); const p = () => { i.value = cfg[k]; o.textContent = fmt(cfg[k]); }; i.oninput = () => { cfg[k] = +i.value; o.textContent = fmt(cfg[k]); save(); fn(); }; p(); return p; }
 slider('level', 'level', (v) => LEVELS[v].name, () => { sim.P[1].level = LEVELS[cfg.level]; paintScore(); });
@@ -44,8 +47,9 @@ const spinText = (t) => (Math.abs(t) < 400 ? '不转' : `${t > 0 ? '上旋' : '�
 const WHY = { net: '下网', out: '出界', own: '没过网', serve: '发球失误', winner: '得分' }, MISS = { early: ['挥早了', '等圈合拢再挥'], late: ['挥晚了', '再早一点'], reach: ['没够着', ''] };
 function onEvents() {
   for (const e of sim.drainEvents()) {
+    view.event(e, sim);
     if (e.type === 'hit') {
-      sfx.racket(e.speed); view.impact(e.pos, Math.max(0, Math.min(1, (e.speed - 8) / 8))); if (Math.abs(e.top) > 2800) sfx.brush(); const me = e.by === 0 && sim.P[0].human;
+      sfx.racket(e.speed); { const k = Math.max(0, Math.min(1, (e.speed - 8) / 8)), q = view.project(e.pos); view.impact(e.pos, k); fx.hit(q[0], q[1], k); } if (Math.abs(e.top) > 2800) sfx.brush(); const me = e.by === 0 && sim.P[0].human;
       if (me) {
         $('incoming').className = ''; const err = e.errPitch, head = `<b>${SHOT_CN[e.kind] || '击球'}</b>　${Math.round(e.speed * 3.6)} km/h<br><span class="${cls(e.top)}">${spinText(e.top)}</span>`;
         $('shot').innerHTML = head + (e.kind === 'serve' ? '' : `<br>时机 ${Math.abs(e.timingMs) < 1 ? '正好' : (e.timingMs < 0 ? '早 ' : '晚 ') + Math.abs(Math.round(e.timingMs)) + ' ms'}` + (e.live && phoneLive() ? `<br>拍面${err > 0 ? '偏后仰' : '偏前倾'} ${Math.abs(err).toFixed(0)}°，辅助修正 ${Math.abs(e.assist).toFixed(0)}°` : ''));
@@ -111,5 +115,5 @@ if (document.documentElement.hasAttribute('data-preview')) { $('i-phone').hidden
 if (innerWidth < 860) document.body.classList.add('noside');
 modeUi(); paintStyles(); paintPreset(); newSim(); paintStats(); new ResizeObserver(() => view.resize()).observe($('stage'));
 let last = performance.now(), n = 0;
-function frame(t) { const dt = Math.min(0.05, Math.max(0, (t - last) / 1000)); last = t; sim.step(dt); onEvents(); view.render(sim, dt); if (++n % 10 === 0) { pushState(); paintStats(); if (sim.human.nBias > 4 && phoneLive()) { cfg.bias = Math.round(sim.human.bias); if (n % 600 === 0) save(); } } requestAnimationFrame(frame); }
+function frame(t) { const dt = Math.min(0.05, Math.max(0, (t - last) / 1000)); last = t; sim.step(dt); onEvents(); view.render(sim, dt); fx.draw(dt, cfg.art === 'anime'); if (++n % 10 === 0) { pushState(); paintStats(); if (sim.human.nBias > 4 && phoneLive()) { cfg.bias = Math.round(sim.human.bias); if (n % 600 === 0) save(); } } requestAnimationFrame(frame); }
 requestAnimationFrame(frame);

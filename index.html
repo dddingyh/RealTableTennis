@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>乒乓实验室</title>
-<link rel="stylesheet" href="css/style.css?v=74567dbe">
-<script type="importmap">{"imports":{"./src/audio/sfx.js":"./src/audio/sfx.js?v=74567dbe","./src/config.js":"./src/config.js?v=74567dbe","./src/controller/app.js":"./src/controller/app.js?v=74567dbe","./src/controller/imu_sim.js":"./src/controller/imu_sim.js?v=74567dbe","./src/controller/motion.js":"./src/controller/motion.js?v=74567dbe","./src/game/ai.js":"./src/game/ai.js?v=74567dbe","./src/game/rng.js":"./src/game/rng.js?v=74567dbe","./src/game/sim.js":"./src/game/sim.js?v=74567dbe","./src/game/styles.js":"./src/game/styles.js?v=74567dbe","./src/input/desktop.js":"./src/input/desktop.js?v=74567dbe","./src/main.js":"./src/main.js?v=74567dbe","./src/net/client.js":"./src/net/client.js?v=74567dbe","./src/net/host.js":"./src/net/host.js?v=74567dbe","./src/net/protocol.js":"./src/net/protocol.js?v=74567dbe","./src/net/transport.js":"./src/net/transport.js?v=74567dbe","./src/physics/ball.js":"./src/physics/ball.js?v=74567dbe","./src/physics/racket.js":"./src/physics/racket.js?v=74567dbe","./src/physics/solve.js":"./src/physics/solve.js?v=74567dbe","./src/physics/vec.js":"./src/physics/vec.js?v=74567dbe","./src/view/scene.js":"./src/view/scene.js?v=74567dbe","./vendor/three/three.module.min.js":"./vendor/three/three.module.min.js?v=74567dbe"}}</script>
+<link rel="stylesheet" href="css/style.css?v=f97a2a77">
+<script type="importmap">{"imports":{"./src/audio/sfx.js":"./src/audio/sfx.js?v=f97a2a77","./src/config.js":"./src/config.js?v=f97a2a77","./src/controller/app.js":"./src/controller/app.js?v=f97a2a77","./src/controller/imu_sim.js":"./src/controller/imu_sim.js?v=f97a2a77","./src/controller/motion.js":"./src/controller/motion.js?v=f97a2a77","./src/game/ai.js":"./src/game/ai.js?v=f97a2a77","./src/game/rng.js":"./src/game/rng.js?v=f97a2a77","./src/game/sim.js":"./src/game/sim.js?v=f97a2a77","./src/game/styles.js":"./src/game/styles.js?v=f97a2a77","./src/input/desktop.js":"./src/input/desktop.js?v=f97a2a77","./src/main.js":"./src/main.js?v=f97a2a77","./src/net/client.js":"./src/net/client.js?v=f97a2a77","./src/net/host.js":"./src/net/host.js?v=f97a2a77","./src/net/protocol.js":"./src/net/protocol.js?v=f97a2a77","./src/net/transport.js":"./src/net/transport.js?v=f97a2a77","./src/physics/ball.js":"./src/physics/ball.js?v=f97a2a77","./src/physics/racket.js":"./src/physics/racket.js?v=f97a2a77","./src/physics/solve.js":"./src/physics/solve.js?v=f97a2a77","./src/physics/vec.js":"./src/physics/vec.js?v=f97a2a77","./src/ui/fx.js":"./src/ui/fx.js?v=f97a2a77","./src/view/art/character.js":"./src/view/art/character.js?v=f97a2a77","./src/view/art/index.js":"./src/view/art/index.js?v=f97a2a77","./src/view/art/kit.js":"./src/view/art/kit.js?v=f97a2a77","./src/view/art/venues.js":"./src/view/art/venues.js?v=f97a2a77","./src/view/scene.js":"./src/view/scene.js?v=f97a2a77","./vendor/three/three.module.min.js":"./vendor/three/three.module.min.js?v=f97a2a77"}}</script>
 </head>
 <body>
 <div id="stage">
-  <canvas id="gl"></canvas>
+  <canvas id="gl"></canvas><canvas id="fx"></canvas>
   <div id="score" aria-live="polite"><span class="who" id="n0">你</span><b id="p0">0</b><i id="srv"></i><b id="p1">0</b><span class="who" id="n1"></span></div>
   <div id="incoming"></div>
   <div id="pop"><strong></strong><span></span></div>
@@ -20,6 +20,10 @@
 <aside id="side">
   <section>
     <div class="seg" id="mode"><button data-v="match">对打</button><button data-v="feed">发球机</button><button data-v="demo">看 AI 对打</button></div>
+  </section>
+  <section>
+    <h2>画风</h2>
+    <div class="seg" id="art"><button data-v="cartoon">卡通</button><button data-v="anime">动漫</button><button data-v="lab">实验室</button></div>
   </section>
   <section id="opp">
     <h2>对手</h2>
@@ -50,6 +54,6 @@
   <p>测试用手机当球拍、靠真实物理对打行不行。</p>
   <div class="go"><button id="i-phone" class="btn">用手机当球拍</button><button id="i-mouse" class="btn ghost">先用鼠标试试</button><button id="i-demo" class="btn ghost">看 AI 对打</button></div>
 </div></div>
-<script type="module" src="src/main.js?v=74567dbe"></script>
+<script type="module" src="src/main.js?v=f97a2a77"></script>
 </body>
 </html>
