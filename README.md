@@ -37,7 +37,7 @@ python3 -m http.server 8000
 ## 测试
 
 ```bash
-for t in physics motion play ai; do node tests/$t.test.mjs; done
+for t in physics motion play racket_path ai; do node tests/$t.test.mjs; done
 ```
 
 ```bash

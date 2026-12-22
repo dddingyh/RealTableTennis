@@ -74,14 +74,19 @@ export class View {
     if (sim.phase === 'serve' && sim.server === i && sim.ball) {              // the racket is right behind the ball and goes up with it
       const b = sim.ball.p, up = b[1] - sim.servePos(i)[1]; return { p: [b[0] + r * 0.015, b[1] - 0.03 - Math.min(0.1, Math.max(0, up) * 0.35), b[2] - f * (0.13 + Math.min(0.12, Math.max(0, up) * 0.4))], n: unit([0, 0.35, f]), side: 'fh', fast: 0.5 };
     }
-    // the player's racket stays around the place of the last stroke between two balls instead of running back to the middle
-    if (p.human && st) { const k = clamp((t - st.t - 0.25) / 1.3, 0, 1) * 0.55; ready.p = [st.p[0] + (ready.p[0] - st.p[0]) * k, 1.0, Math.max(1.5, st.p[2] + (ready.p[2] - st.p[2]) * 0.6)]; ready.side = st.side; }
-    if (st && t - st.t < 0.42) { const d = t - st.t, k = Math.min(1, d / 0.09), V = st.V, m = Math.min(1, 7 / Math.max(1, Math.hypot(...V))), q = add(st.p, mul(V, m * 0.055 * (1 - Math.exp(-d / 0.05)))), back = clamp((d - 0.16) / 0.26, 0, 1); return { p: lerp3(q, ready.p, back * back), n: unit(lerp3(st.n, ready.n, back)), side: st.side, fast: k < 1 ? 1 : 0.6 }; }
+    const miss = p.human && st && st.kind === 'miss' ? t - st.t : 9;           // a swing at the air is played on the spot: it must never pull the racket to the far-away ball
+    const next = p.human && sim.plan && !sim.plan.out && sim.plan.to === i;     // the next ball is already coming: cut the recovery short
+    if (st && miss === 9 && t - st.t < (next ? 0.12 : 0.42)) { const d = t - st.t, k = Math.min(1, d / 0.09), V = st.V, m = Math.min(1, 7 / Math.max(1, Math.hypot(...V))), q = add(st.p, mul(V, m * 0.055 * (1 - Math.exp(-d / 0.05)))), back = clamp((d - 0.16) / 0.26, 0, 1); return { p: lerp3(q, ready.p, back * back), n: unit(lerp3(st.n, ready.n, back)), side: st.side, fast: k < 1 ? 1 : 0.6 }; }
     let g = null; const pl = sim.plan;
     if (p.idea && p.idea.r) g = { t: p.idea.c.t, p: p.idea.c.p, n: p.idea.r.inv.n, V: p.idea.r.inv.V, side: p.idea.side }; else if (p.human && pl && !pl.out && pl.to === i) g = { t: pl.tIdeal, p: pl.ideal.p, n: ready.n, V: [0, 1.2, -2.6], side: pl.side };
-    if (!g) return ready; if (p.human) { const u = g.t - t, vm = 2.9; return { p: add(g.p, [0, -0.05, clamp(0.05 + u * 0.5, 0.1, 0.24)]), n: ready.n, side: g.side, track: clamp(u * 0.42, 0.055, 0.2) }; } const u = g.t - t, vm = Math.hypot(...g.V) || 1, off = mul(g.V, -Math.min(0.34, 0.08 * vm) / vm);
+    if (!g) return miss < 0.3 && this.rs[i].p ? { ...ready, p: this.rs[i].p.slice() } : ready;
+    if (p.human) { const u = g.t - t, air = miss < 0.24 ? Math.sin(miss / 0.24 * Math.PI) : 0; return { p: add(g.p, [0, -0.05 + 0.05 * air, clamp(0.05 + u * 0.5, 0.1, 0.24) - 0.1 * air]), n: ready.n, side: g.side, track: clamp(u * 0.42, 0.055, 0.2) }; } const u = g.t - t, vm = Math.hypot(...g.V) || 1, off = mul(g.V, -Math.min(0.34, 0.08 * vm) / vm);
     if (u > 0.3) return { p: lerp3(ready.p, add(g.p, off), clamp(1 - (u - 0.3) / 0.35, 0, 1)), n: ready.n, side: g.side, fast: 0.25 };
     const k = p.human ? 0 : clamp(1 - u / 0.14, 0, 1); return { p: add(g.p, mul(off, 1 - k * k)), n: unit(lerp3(ready.n, g.n, clamp(1 - u / 0.2, 0, 1))), side: g.side, fast: 0.6 };
+  }
+  spring(s, g, dt) {
+    const T = g.fast >= 1 ? 0.028 : g.track ?? (g.fast ? 0.07 : 0.24), w = 2 / T, d = sub(s.p, g.p), e = Math.exp(-w * dt);
+    for (let c = 0; c < 3; c++) { const k = (s.v[c] + w * d[c]) * dt; s.v[c] = (s.v[c] - w * k) * e; s.p[c] = g.p[c] + (d[c] + k) * e; }
   }
   limbTo(m, a, b) { const d = sub(b, a), l = Math.hypot(...d) || 1e-3; m.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); m.scale.y = l; m.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), V3(mul(d, 1 / l))); }
   elbow(a, b, l1, l2, out) { const d = sub(b, a), l = Math.min(Math.hypot(...d), l1 + l2 - 0.005) || 0.01, u = unit(d), h = Math.sqrt(Math.max(0, l1 * l1 - ((l1 * l1 - l2 * l2 + l * l) / (2 * l)) ** 2)), o = unit(sub(out, mul(u, dot(out, u)))); return add(add(a, mul(u, (l1 * l1 - l2 * l2 + l * l) / (2 * l))), mul(o, h)); }
@@ -90,11 +95,10 @@ export class View {
     for (const i of [0, 1]) {
       const g = this.racketGoal(sim, i), s = this.rs[i], R = this.rackets[i]; if (!s.p) s.p = g.p.slice(); const live = i === 0 && sim.P[0].human && this.pose && performance.now() - this.pose.at < 500;
       if (i === 0 && sim.P[0].human) {                                       // critically damped spring: continuous speed, no jumps; only the hit itself is quick
-        const T = g.fast >= 1 ? 0.028 : g.track ?? (g.fast ? 0.07 : 0.24), w = 2 / T, d = sub(s.p, g.p), e = Math.exp(-w * dt); for (let c = 0; c < 3; c++) { const tmp = (s.v[c] + w * d[c]) * dt; s.v[c] = (s.v[c] - w * tmp) * e; s.p[c] = g.p[c] + (d[c] + tmp) * e; }
-        if (live && !(g.fast >= 1)) { const ax = new THREE.Vector3(0, 1, 0).applyQuaternion(new THREE.Quaternion(...this.pose.q)).x; this.lean = (this.lean || 0) + (clamp(ax, -1, 1) * 0.07 - (this.lean || 0)) * (1 - Math.exp(-dt * 7)); }
+        this.spring(s, g, dt);
       } else s.p = lerp3(s.p, g.p, 1 - Math.exp(-dt * (g.fast >= 1 ? 90 : 10 + 45 * (g.fast ?? 0.1))));
       const q = live ? new THREE.Quaternion(...this.pose.q) : this.basis(g.n, g.side, sim.right(i)); s.q.slerp(q, live ? 1 - Math.exp(-dt * 60) : 1 - Math.exp(-dt * (g.fast >= 1 ? 80 : 16)));
-      R.visible = true; R.quaternion.copy(s.q); const c = new THREE.Vector3(0, 0.155, 0).applyQuaternion(s.q); R.position.set(s.p[0] - c.x + (live && sim.phase !== 'serve' && !(g.fast >= 1) ? this.lean || 0 : 0), s.p[1] - c.y, s.p[2] - c.z);
+      R.visible = true; R.quaternion.copy(s.q); const c = new THREE.Vector3(0, 0.155, 0).applyQuaternion(s.q); R.position.set(s.p[0] - c.x, s.p[1] - c.y, s.p[2] - c.z);
     }
     const o = sim.P[1], B = this.body, h = this.rackets[1].position; B.position.set(o.x, -0.06, o.z - 0.05); B.rotation.set(0.12, (h.x - o.x) * 0.5, 0); const stepA = Math.sin(sim.time * 11) * clamp(Math.abs(o.vx) / 3, 0, 1) * 0.35; B.legs[0].rotation.set(stepA, 0, -0.16); B.legs[1].rotation.set(-stepA, 0, 0.16);
     const r = sim.right(1), sh = [o.x + r * 0.2, 1.3, o.z + 0.02], el = this.elbow(sh, [h.x, h.y, h.z], 0.3, 0.32, [r * 0.8, -1, -0.3]); this.limbTo(this.arm[0], sh, el); this.limbTo(this.arm[1], el, [h.x, h.y, h.z]);

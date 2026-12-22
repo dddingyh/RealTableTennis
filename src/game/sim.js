@@ -123,7 +123,7 @@ export class Sim {
     const shot = { by, kind, side, speed: len(b.v), top: sp.top, side_: sp.side, spin: sp.total, pos: b.p.slice(), ...extra };
     this.lastShot = shot; this.emit('hit', shot);
     this.human.pending = null; this.human.hold = 0; p.idea = null; p.thinking = null;
-    const home = this.homeX(by); p.tx = p.human ? lerp(p.x, home, 0.6) : home; p.tz = (by ? -1 : 1) * this.homeZ(by); p.moveAt = this.time + 0.12;
+    const home = this.homeX(by); p.tx = home; p.tz = (by ? -1 : 1) * this.homeZ(by); p.moveAt = this.time + 0.12;
     this.makePlan(1 - by);
   }
   /** Predict the ball for the receiver (with the real physics): path after the bounce on his side and the comfortable contact. */
