@@ -6,6 +6,25 @@
 //   Swing: judged on the racket SPEED toward the table, not on rotation alone. A backswing moves away from the table, so it is not a swing.
 import { add, mul, cross, dot, len, unit, clamp, qmul, qrot, qnorm, qexp, qFromTo } from '../physics/vec.js';
 
+// rotationRate: browsers report alpha / beta / gamma about the device's x / y / z axes (measured in Chromium with emulated sensors; NOT the z / x / y order of
+// the deviceorientation angles). As a safety net the order is checked on every phone: gravity seen by the accelerometer must turn the way the gyro says.
+export const ORDERS = { xyz: (r) => [r.alpha, r.beta, r.gamma], zxy: (r) => [r.beta, r.gamma, r.alpha] };
+export function createAxisCheck(order = 'xyz') {
+  const names = Object.keys(ORDERS), err = Object.fromEntries(names.map((n) => [n, 0])); let g0 = null, pred = null, t0 = 0, tp = 0, n = 0, order_ = order;
+  const C = { get order() { return order_; }, get checks() { return n; }, get err() { return { ...err }; },
+    /** a: acceleration incl. gravity, r: rotationRate. Returns true when the order has just been changed. */
+    push(t, a, r) {
+      const m = len(a), steady = Math.abs(m - G) < 0.9, dt = clamp((t - tp) / 1000, 0, 0.1); tp = t;
+      if (!steady) { g0 = null; return false; }
+      if (!g0) { g0 = unit(a); pred = Object.fromEntries(names.map((k) => [k, g0])); t0 = t; return false; }
+      for (const k of names) { const w = mul(ORDERS[k](r), D); pred[k] = unit(add(pred[k], mul(cross(w, pred[k]), -dt))); }        // a world-fixed vector seen from the turning device
+      if (t - t0 < 160) return false;
+      const g = unit(a), d = (u) => Math.hypot(u[0] - g[0], u[1] - g[1], u[2] - g[2]); if (d(g0) > 0.08 || names.some((k) => d(pred[k]) > 0.12)) { for (const k of names) err[k] = err[k] * 0.93 + d(pred[k]); n++; } g0 = null;
+      const best = names.reduce((x, y) => (err[y] < err[x] ? y : x)); if (n >= 6 && best !== order_ && err[best] < 0.45 * err[order_]) { order_ = best; return true; }
+      return false;
+    } };
+  return C;
+}
 const G = 9.81, D = Math.PI / 180, qyaw = (a) => [0, Math.sin(a / 2), 0, Math.cos(a / 2)];
 export const MOTION = Object.freeze({
   lever: 0.42, gyroShare: 0.6, head: 0.12, leak: 0.30,     // m, share, m, s
@@ -16,12 +35,13 @@ export function createMotion(opts = {}) {
   const C = { ...MOTION, ...opts }; let sign = opts.accSign || 1;
   let q = null, tPrev = null, wPrev = null, vh = [0, 0, 0], yaw = 0, gate = 0, wantCenter = true, last = null, still = 0;
   let st = 'idle', pk = null, t0 = 0, pre = false, coolUntil = -1e9, back = 0;
+  const axes = createAxisCheck(opts.order);
   const api = {
-    get last() { return last; }, get ready() { return !!q; }, get rejected() { return back; },
+    get axes() { return axes; }, get sign() { return sign; }, get last() { return last; }, get ready() { return !!q; }, get rejected() { return back; },
     setAccSign(s) { if (s !== sign) { sign = s; q = null; } }, recenter() { wantCenter = true; },
     /** sample {t ms, accG:{x,y,z}, rot:{alpha,beta,gamma} deg/s} -> events [{type:'pre'|'swing'}] */
     push(s) {
-      const ev = [], a = [s.accG.x * sign, s.accG.y * sign, s.accG.z * sign], w = s.rot ? [s.rot.beta * D, s.rot.gamma * D, s.rot.alpha * D] : [0, 0, 0];
+      const ev = [], a = [s.accG.x * sign, s.accG.y * sign, s.accG.z * sign], turned = s.rot && axes.push(s.t, a, s.rot), w = s.rot ? mul(ORDERS[axes.order](s.rot), D) : [0, 0, 0]; if (turned) { q = null; wPrev = null; vh = [0, 0, 0]; }
       const dt = tPrev === null ? 0 : clamp((s.t - tPrev) / 1000, 0, 0.1); tPrev = s.t;
       if (!q) { if (len(a) < 3) return ev; q = qFromTo(unit(a), [0, 1, 0]); }
       q = qnorm(qmul(q, qexp(wPrev ? mul(add(w, wPrev), 0.5) : w, dt))); wPrev = w;

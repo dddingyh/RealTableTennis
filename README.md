@@ -47,4 +47,13 @@ node tests/feasibility.mjs
 node tests/e2e.mjs
 ```
 
-`tests/compare_sports.mjs` 是和网球的物理容错对比；`e2e.mjs` 需要 Playwright 和 Chromium。
+```bash
+node tests/sensor_e2e.mjs
+```
+
+`sensor_e2e.mjs` 用浏览器仿真的真实传感器事件检查手机页的轴向；`tests/compare_sports.mjs` 是和网球的物理容错对比；两个 e2e 需要 Playwright 和 Chromium。
+
+## 真手机实测
+
+1. 开“发球机”，手感“标准”，来球“混合”，打约 50 球；再切“对打”，对手水平“业余”，打一局。
+2. 点“复制数据”，把内容发回来。里面有每一拍的时机、拍面、挥速，以及手机的采样率、延迟、轴向和重力方向判断。

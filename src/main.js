@@ -10,7 +10,7 @@ const PRESET = { easy: [0.97, 0.6], std: [0.9, 0.7], adv: [0.75, 0.85], raw: [0,
 let cfg = { mode: 'match', style: 'looper', level: 1, assist: 0.9, ts: 0.7, spin: 'mix', fspeed: 0.4, cue: true, bias: DEFAULTS.BIAS0 }; try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { /* */ }
 if (!STYLES[cfg.style]) cfg.style = 'looper';
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) { /* */ } };
-const view = new View($('gl')); let sim, host = null, hand = 'R', started = false, inMode = '鼠标 / 键盘', logShots = [];
+const view = new View($('gl')); let sim, host = null, hand = 'R', started = false, inMode = '鼠标 / 键盘', diag = null, logShots = [];
 
 function newSim() {
   if (sim) keepShots(); const other = { looper: 'chopper', chopper: 'looper', speed: 'tricky', tricky: 'speed' }[cfg.style];
@@ -73,7 +73,7 @@ function paintStats() {
   const rows = [['击球', n], ['回球上台', pc(q.上台率)], ['同样的挥拍不加辅助', pc(q.无辅助上台率)], ['时机波动', n > 1 ? `±${Math.round(q.时机波动ms)} ms` : '—'], ['拍面波动', q.无辅助上台率 === null ? '—' : `±${q.拍面波动deg.toFixed(0)}°`], ['平均挥拍速度', n ? q.挥拍速度.toFixed(1) + ' m/s' : '—']];
   $('stats').innerHTML = rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
 }
-$('copy').onclick = async () => { const t = JSON.stringify({ 输入: inMode, 设置: cfg, 汇总: summary(), 每一拍: allShots().slice(-200).map((s) => ({ ...s, V: s.V.map((v) => +v.toFixed(2)) })) }, (k, v) => (typeof v === 'number' ? +v.toFixed(3) : v)); let ok = false; try { await navigator.clipboard.writeText(t); ok = true; } catch (e) { /* */ } $('copy').textContent = ok ? '已复制' : '复制失败'; setTimeout(() => { $('copy').textContent = '复制数据'; }, 1500); };
+$('copy').onclick = async () => { const t = JSON.stringify({ 输入: inMode, 手机传感器: diag, 设置: cfg, 汇总: summary(), 每一拍: allShots().slice(-200).map((s) => ({ ...s, V: s.V.map((v) => +v.toFixed(2)) })) }, (k, v) => (typeof v === 'number' ? +v.toFixed(3) : v)); let ok = false; try { await navigator.clipboard.writeText(t); ok = true; } catch (e) { /* */ } $('copy').textContent = ok ? '已复制' : '复制失败'; setTimeout(() => { $('copy').textContent = '复制数据'; }, 1500); };
 
 // ------------------------------------------------------------------ input
 function swing(sw) { unlock(); if (!started) return; if (sim.phase === 'over') { sim.restart(); $('pop').className = ''; paintScore(); return; } sim.swing(sw); }
@@ -83,6 +83,7 @@ const phoneLive = () => !!(view.pose && performance.now() - view.pose.at < 1500)
 function onPhone(m) {
   const R = hand === 'L' ? { L: 'fh', R: 'bh' } : { R: 'fh', L: 'bh' };
   if (m.t === 'hello') { inMode = `手机 ${m.grip === 'pen' ? '直拍' : '横拍'} ${m.ua}`; if (m.hand !== hand) { hand = m.hand; if (sim) sim.P[0].hand = hand; } if (!started) begin(cfg.mode === 'demo' ? 'match' : cfg.mode); lastState = ''; pushState(); }
+  else if (m.t === 'diag') diag = { ...m, rttMs: host.rttMs };
   else if (m.t === 'pose') { view.pose = { q: m.q, at: performance.now() }; if (m.sp < 2) sim.setPose(m.side ? R[m.side] : null); }
   else if (m.t === 'swingpre') sim.swingPre();
   else if (m.t === 'swing') swing({ V: m.V, n: m.n, side: null, ageMs: m.ageMs });

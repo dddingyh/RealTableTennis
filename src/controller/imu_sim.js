@@ -25,7 +25,7 @@ const K = {
 };
 export const STROKES = Object.keys(K).filter((k) => k !== 'ready');
 export class PhoneSim {
-  constructor({ hz = 60, seed = 1, noise = 1, bias = 0.6, flip = 1 } = {}) { this.dt = 1000 / hz; this.t = 0; this.next = 0; this.cur = null; this.flip = flip; this.s = seed; this.noise = noise; this.b = [bias, -bias * 0.7, bias * 0.5]; this.last = null; }
+  constructor({ hz = 60, seed = 1, noise = 1, bias = 0.6, flip = 1, order = 'xyz' } = {}) { this.order = order; this.dt = 1000 / hz; this.t = 0; this.next = 0; this.cur = null; this.flip = flip; this.s = seed; this.noise = noise; this.b = [bias, -bias * 0.7, bias * 0.5]; this.last = null; }
   rnd() { this.s = (this.s * 16807) % 2147483647; return this.s / 2147483647 - 0.5; }
   swing(name, { speed = 1, yaw = 0, scale = 1 } = {}) { this.cur = { k: K[name] || K.fhDrive, t0: this.t, speed, yaw, scale, name }; }
   get busy() { return !!this.cur && this.t < this.cur.t0 + this.cur.k[3][0] * 1000 / this.cur.speed; }
@@ -42,7 +42,7 @@ export class PhoneSim {
       const dq = qmul(qconj(A.q), C.q), sg = dq[3] < 0 ? -1 : 1, w = [0, 1, 2].map((i) => sg * dq[i] * 2 / (2 * h / 1000)), acc = [0, 1, 2].map((i) => (A.p[i] - 2 * B.p[i] + C.p[i]) / (h / 1000) ** 2);
       const aD = qrot(qconj(B.q), add(acc, [0, 9.81, 0])), z = (s) => this.rnd() * s * this.noise, r = w.map((v, i) => v / D + this.b[i] + z(3));
       this.truth = { q: B.q, n: qrot(B.q, [0, 0, 1]), axis: qrot(B.q, [0, 1, 0]), v: mul(sub(C.p, A.p), 1000 / (2 * h)), w: qrot(B.q, w), t };
-      out.push({ t, accG: { x: aD[0] + z(0.25), y: aD[1] + z(0.25), z: aD[2] + z(0.25) }, rot: { beta: r[0], gamma: r[1], alpha: r[2] }, truth: this.truth });
+      out.push({ t, accG: { x: aD[0] + z(0.25), y: aD[1] + z(0.25), z: aD[2] + z(0.25) }, rot: this.order === 'xyz' ? { alpha: r[0], beta: r[1], gamma: r[2] } : { beta: r[0], gamma: r[1], alpha: r[2] }, truth: this.truth });
     }
     this.t = end; return out;
   }
