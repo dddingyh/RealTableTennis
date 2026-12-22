@@ -18,7 +18,7 @@ function show(id) { for (const e of document.querySelectorAll('.screen')) e.hidd
 function toast(t) { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => { $('toast').hidden = true; }, 1800); }
 for (const [id, k] of [['seg-hand', 'hand'], ['seg-grip', 'grip']]) {
   const paint = () => { for (const b of $(id).children) { b.classList.toggle('on', b.dataset.v === S[k]); b.setAttribute('aria-pressed', b.dataset.v === S[k]); } }; paint();
-  $(id).onclick = (e) => { const v = e.target.dataset.v; if (v) { S[k] = v; save(); paint(); hello(); } };
+  $(id).onclick = (e) => { const b = e.target.closest('[data-v]'), v = b && b.dataset.v; if (v) { S[k] = v; save(); paint(); hello(); } };
 }
 if (S.room) $('room-row').style.display = 'none';
 
@@ -58,7 +58,10 @@ function feed(s) {
   }
   const l = motion.last; if (!l || !S.playing) return;
   if (s.t - S.poseT > 15) { S.poseT = s.t; send({ t: 'pose', q: l.q.map((v) => +v.toFixed(4)), side: S.grip === 'shake' ? l.side : null, sp: +l.sp.toFixed(2), ts: s.t + S.off }, { unreliable: true }); }
-  if (S.samples % 6 === 0) { const f = (l.n[2] < 0 ? 1 : -1) * elevation(l.n) * 57.3; $('face').firstElementChild.style.transform = `translateX(${Math.max(-1, Math.min(1, f / 60)) * 38}vw)`; $('face-t').textContent = f < -12 ? '拍面前倾（压上旋）' : f > 12 ? '拍面后仰（托下旋）' : '拍面直立'; }
+  if (S.samples % 6 === 0) {                                  // what the game thinks you are holding right now: forehand / backhand side, face angle
+    const f = (l.n[2] < 0 ? 1 : -1) * elevation(l.n) * 57.3, side = S.grip === 'shake' && l.side; if (side) S.sideNow = (side === 'R') === (S.hand === 'R') ? '正手' : '反手';
+    $('side').textContent = S.grip === 'shake' ? S.sideNow || '—' : '直拍'; $('face-t').textContent = f < -12 ? '拍面前倾，适合拉上旋' : f > 12 ? '拍面后仰，适合搓下旋' : '拍面直立';
+  }
 }
 // sensor diagnostics travel with the copied data, so that a problem on a particular phone can be seen without having that phone
 setInterval(() => { if (!client) return; const n = performance.now(), hz = (S.samples - (S.dn || 0)) * 1000 / (n - (S.dt || n - 1000)); S.dn = S.samples; S.dt = n; const x = motion.axes; send({ t: 'diag', hz: Math.round(hz), order: x.order, sign: motion.sign, signDone: !!S.signDone, checks: x.checks, errXyz: +x.err.xyz.toFixed(3), errZxy: +x.err.zxy.toFixed(3), swings: S.swings }); }, 2000);
