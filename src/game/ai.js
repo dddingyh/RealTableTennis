@@ -27,7 +27,9 @@ const SHOTS = {
 export const TARGETS = { fh: 0.52, mid: 0.04, bh: -0.52 };                  // lateral targets on the opponent's side, seen as HIS forehand / middle / backhand
 
 export class Memory {                                                        // what the AI has learned about its opponent in this match
-  constructor() { this.err = {}; this.n = {}; this.placeX = 0; this.used = {}; this.last = null; }
+  constructor() { this.err = {}; this.n = {}; this.placeX = 0; this.used = {}; this.gain = 1; }
+  /** Does pressure win points against this opponent? 1 = as expected, lower = he gets everything back, so taking risks is pointless. */
+  payoff(press, failed) { if (press < 0.2) return; const expect = 0.12 + 0.5 * press; this.gain = clamp(this.gain + 0.16 * ((failed ? 1 : 0) - expect), 0.3, 1.25); }
   key(zone, spin) { return zone + ':' + spin; }
   note(zone, spin, failed) { const k = this.key(zone, spin); this.n[k] = (this.n[k] || 0) + 1; this.err[k] = (this.err[k] || 0) + (failed ? 1 : 0); }
   rate(zone, spin) { const k = this.key(zone, spin), n = this.n[k] || 0; return ((this.err[k] || 0) + 1) / (n + 5); }   // prior 20 %
@@ -67,8 +69,9 @@ export function* decide(sim, i) {
           const tx = sim.right(1 - i) * tx0;                                    // zone on the opponent's side in world x
           const r = zone === 'mid' ? { ...base, tx } : tryShot(c, rb, S, tx, dirZ, pace, lv, side, K, stretch, me, base.pIn); if (!r) continue;
           const press = pressure(sim, i, r, c), spin = spinClass(r.out.top), weak = mem.rate(zone, spin) - 0.2;
-          let val = r.pIn * (0.35 + press * (0.5 + st.risk)) - (1 - r.pIn) * (1.35 - 0.5 * st.risk);
+          let val = r.pIn * (0.35 + press * (0.5 + st.risk) * mem.gain) - (1 - r.pIn) * (1.35 - 0.5 * st.risk + 0.9 * (1 - Math.min(1, mem.gain)));
           val += (st.like[kind] || 0) + (name === 'sideloop' ? st.like.sideloop || 0 : 0) + (st.contact[c.name] || 0) + weak * 0.55 * lv.pace;
+          if (name === 'lob' && stretch < 0.35) val -= 0.2;                        // lobbing is for emergencies
           if (side === 'fh') val += st.fhPref * 0.3; val -= stretch * 0.12;
           val -= (mem.used[name + zone] || 0) * (0.05 + (st.variety || 0));                              // do not become readable
           cands.push({ name, kind, side, zone, c, r, press, val, stand, stretch });
@@ -91,7 +94,7 @@ const lerpPace = (p, sp) => (sp > 7 ? 1 - (1 - p) * 0.75 : 1);
 function explain(p, mem) {
   const a = [], w = mem.weakest();
   if (w && w.rate > 0.3 && w.key.startsWith(p.zone)) a.push(`你${ZONE_CN[p.zone]}已失误 ${Math.round(w.rate * 100)}%`);
-  if (p.press > 0.6) a.push('你来不及到位'); else if (p.press < 0.25) a.push('先稳一板');
+  if (mem.gain < 0.6) a.push('你防得稳，先拼稳定'); if (p.press > 0.6) a.push('你来不及到位'); else if (p.press < 0.25) a.push('先稳一板');
   if (p.stretch > 0.6) a.push('自己被调动，勉强救球'); if (p.name === 'float') a.push('混一板不转'); if (p.c.name === 'rise') a.push('抢上升期');
   return a.join('，') || '常规相持';
 }

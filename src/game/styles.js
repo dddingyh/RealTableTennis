@@ -31,8 +31,8 @@ export const LEVELS = Object.freeze([
   { name: '入门', face: 4.6, speed: 0.12, read: 0.34, react: 0.27, vmax: 1.9, racket: 5.5, temp: 0.16, pace: 0.62 },
   { name: '业余', face: 3.3, speed: 0.09, read: 0.24, react: 0.21, vmax: 2.4, racket: 7.5, temp: 0.10, pace: 0.76 },
   { name: '校队', face: 2.4, speed: 0.065, read: 0.16, react: 0.17, vmax: 2.9, racket: 9.5, temp: 0.06, pace: 0.88 },
-  { name: '省队', face: 1.7, speed: 0.045, read: 0.10, react: 0.14, vmax: 3.4, racket: 11.5, temp: 0.035, pace: 0.96 },
-  { name: '国手', face: 1.2, speed: 0.03, read: 0.06, react: 0.12, vmax: 3.9, racket: 13.5, temp: 0.02, pace: 1 },
+  { name: '省队', face: 1.4, speed: 0.04, read: 0.08, react: 0.14, vmax: 3.4, racket: 11.5, temp: 0.035, pace: 0.96 },
+  { name: '国手', face: 0.85, speed: 0.02, read: 0.035, react: 0.12, vmax: 3.9, racket: 13.5, temp: 0.02, pace: 1 },
 ]);
 export const SHOT_CN = { loop: '弧圈', power: '冲板', drive: '攻球', block: '挡', push: '搓', short: '摆短', chop: '削', lob: '放高球', flick: '拧/挑', smash: '扣杀', sideloop: '侧拐弧圈', serve: '发球', flat: '平击' };
 export const SERVE_CN = { underShort: '下旋短球', sideUnder: '侧下旋', topLong: '急长上旋', sideTop: '侧上旋', noSpin: '不转' };
