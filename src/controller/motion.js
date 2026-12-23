@@ -37,7 +37,7 @@ export function createMotion(opts = {}) {
   let q = null, tPrev = null, wPrev = null, vh = [0, 0, 0], yaw = 0, gate = 0, wantCenter = true, last = null, still = 0;
   let st = 'idle', pk = null, t0 = 0, pre = false, coolUntil = -1e9, back = 0, lifted = false;
   const axes = createAxisCheck(opts.order);
-  const api = {
+  const api = { serve: false,
     get axes() { return axes; }, get sign() { return sign; }, get last() { return last; }, get ready() { return !!q; }, get rejected() { return back; },
     setAccSign(s) { if (s !== sign) { sign = s; q = null; } }, recenter() { wantCenter = true; },
     /** sample {t ms, accG:{x,y,z}, rot:{alpha,beta,gamma} deg/s} -> events [{type:'pre'|'swing'}] */
@@ -66,14 +66,14 @@ export function createMotion(opts = {}) {
     return null;
   }
   function detect(ev) {
-    const m = last.fwd > C.fwdMin ? last.sp : 0, t = last.t;
+    const sv = api.serve, m = (sv ? last.fwd > -0.2 && last.V[1] < 0.8 * last.sp : last.fwd > C.fwdMin) ? last.sp : 0, t = last.t, min = sv ? 1.05 : C.min;          // serving: sideways and soft swings count too
     if (st === 'cool' && t >= coolUntil) st = 'idle';
     if (st === 'idle') { if (last.sp > C.min && last.fwd < -0.3) last.wasBack = true; if (m > C.start) { st = 'on'; t0 = t; pre = false; pk = null; } }
     if (st !== 'on') return;
     if (!pk || m > pk.sp) pk = { ...last };
     if (!pre && t - t0 >= C.preMs && pk.sp > C.start * 1.1) { pre = true; ev.push({ type: 'pre', ts: t }); }
     const over = m < C.drop * pk.sp || t - pk.t > C.force;
-    if (over && pk.sp >= C.min) {
+    if (over && pk.sp >= min) {
       const hx = Math.atan2(pk.V[0], -Math.min(pk.V[2], -0.2)); gate += clamp(hx - gate, -0.6, 0.6) * 0.06;
       ev.push({ type: 'swing', ts: pk.t, V: pk.V, n: pk.n, axis: pk.axis, side: pk.side, dps: pk.w, delay: t - pk.t }); st = 'cool'; coolUntil = t + C.cool;
     } else if (over && m < C.start * 0.8) st = 'idle';
