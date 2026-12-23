@@ -4,8 +4,10 @@ import { TABLE, BALL } from '../config.js';
 import { unit, cross, dot, sub, mul, add, lerp3, clamp } from '../physics/vec.js';
 import { spinParts } from '../physics/solve.js';
 import { CameraRig } from './camera.js';
+import { NetMotion } from './net.js';
 import { createArt, ART_CAMERA } from './art/index.js';
 
+const CUE = { show: 0.55, start: 0.135, end: 0.034 };                    // real s before the contact, radius (m)
 const V3 = (a) => new THREE.Vector3(a[0], a[1], a[2]);
 export const SPIN_COLOR = { top: 0xff8a3c, back: 0x43b7ff, flat: 0xf4f1e6 };
 const spinColor = (top, c = SPIN_COLOR) => (top > 700 ? c.top : top < -500 ? c.back : c.flat);
@@ -32,6 +34,7 @@ export class View {
       s.add(new THREE.HemisphereLight(0xdfe9ff, 0x5a2b25, 1.15)); const k = new THREE.DirectionalLight(0xfff3df, 2.3); k.position.set(1.6, 6, 1.8); k.castShadow = true; k.shadow.mapSize.set(2048, 2048); Object.assign(k.shadow.camera, { left: -3.6, right: 3.6, top: 4.5, bottom: -4.5, near: 1, far: 11 }); k.shadow.radius = 4; s.add(k);
       this.room(); this.table(); this.ball = this.makeBall(); this.rackets = [this.makeRacket(true), this.makeRacket()]; this.body = this.makeBody(); s.add(this.body); this.shirt.color.set(this.color);
     } else { this.ball = this.art.ball; this.rackets = this.art.rackets; this.body = null; }
+    s.traverse((o) => { if (o.userData.net) this.net = o.userData.net; }); this.pocket = 0;
     s.add(this.ball, ...this.rackets); this.trail = this.makeTrail(); s.add(this.trail.mesh); this.cue = this.makeCue(); s.add(this.cue.g); this.resize();
   }
   spinColor(top) { return spinColor(top, this.art ? this.art.spin : SPIN_COLOR); }
@@ -51,8 +54,8 @@ export class View {
     line(0.02, L, -W / 2 + 0.01, 0); line(0.02, L, W / 2 - 0.01, 0); line(W, 0.02, 0, -L / 2 + 0.01); line(W, 0.02, 0, L / 2 - 0.01); line(0.004, L, 0, 0);
     const steel = this.mat(0x222a33, 0.5); for (const z of [-0.85, 0.85]) { for (const x of [-0.5, 0.5]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.73, 0.05), steel); l.position.set(x, 0.365, z); l.castShadow = true; g.add(l); } const b = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.05, 0.05), steel); b.position.set(0, 0.6, z); g.add(b); }
     const c = document.createElement('canvas'); c.width = 512; c.height = 44; const x = c.getContext('2d'); x.strokeStyle = 'rgba(225,232,240,.6)'; x.lineWidth = 1; for (let i = 0; i <= 512; i += 6) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, 44); x.stroke(); } for (let i = 0; i <= 44; i += 6) { x.beginPath(); x.moveTo(0, i); x.lineTo(512, i); x.stroke(); }
-    const nw = W + 2 * TABLE.netOverhang, t = new THREE.CanvasTexture(c), net = new THREE.Mesh(new THREE.PlaneGeometry(nw, TABLE.netHeight), new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.DoubleSide, depthWrite: false })); net.position.y = TABLE.height + TABLE.netHeight / 2; g.add(net);
-    const tape = new THREE.Mesh(new THREE.BoxGeometry(nw, 0.012, 0.006), this.mat(0xffffff, 0.6)); tape.position.y = TABLE.height + TABLE.netHeight - 0.006; tape.castShadow = true; g.add(tape);
+    const nw = W + 2 * TABLE.netOverhang, t = new THREE.CanvasTexture(c), net = new THREE.Mesh(new THREE.PlaneGeometry(nw, TABLE.netHeight, 48, 6), new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.DoubleSide, depthWrite: false })); net.position.y = TABLE.height + TABLE.netHeight / 2; g.add(net);
+    const tape = new THREE.Mesh(new THREE.BoxGeometry(nw, 0.012, 0.006, 48, 1, 1), this.mat(0xffffff, 0.6)); this.net = new NetMotion(nw, TABLE.netHeight, [{ geo: net.geometry, y0: TABLE.netHeight / 2 }, { geo: tape.geometry, y0: TABLE.netHeight - 0.006 }]); tape.position.y = TABLE.height + TABLE.netHeight - 0.006; tape.castShadow = true; g.add(tape);
     for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, TABLE.netHeight + 0.03), steel); p.position.set(s * nw / 2, TABLE.height + TABLE.netHeight / 2 - 0.01, 0); g.add(p); }
     this.scene.add(g);
   }
@@ -73,9 +76,11 @@ export class View {
     const limb = (r, m) => { const x = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.82, 1, 14), m); x.castShadow = true; this.scene.add(x); return x; }; this.arm = [limb(0.047, shirt), limb(0.038, skin)]; this.off = [limb(0.047, shirt), limb(0.036, skin)]; return g;
   }
   makeTrail() { const N = 46, geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 6), 3)); geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(N * 8), 4)); const ix = []; for (let i = 0; i < N - 1; i++) ix.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2); geo.setIndex(ix); const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, side: THREE.DoubleSide, depthWrite: false })); mesh.frustumCulled = false; return { N, pts: [], mesh }; }
-  makeCue() {                                                          // timing cue: the outer ring closes on the inner one exactly when the racket should meet the ball
-    const g = new THREE.Group(), m = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, side: THREE.DoubleSide, depthTest: false }); const a = new THREE.Mesh(new THREE.RingGeometry(0.052, 0.060, 48), m(0xffd35c, 0.95)), b = new THREE.Mesh(new THREE.RingGeometry(0.985, 1, 64), m(0xffffff, 0.9)); g.add(a, b); g.visible = false; g.renderOrder = 5; return { g, a, b };
+  makeCue() {                                                          // timing cue: ONE thin ring where the ball will be met. It closes to the size of the ball exactly when the racket should be there.
+    const m = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 72), new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0, side: THREE.DoubleSide, depthTest: false, depthWrite: false })); m.visible = false; m.renderOrder = 3; return { g: m };
   }
+  /** The ball ran into the net: it gives way there and carries the ball for a moment. */
+  netHit(e) { if (!e.pos) return; this.net.hit(e.pos[0], e.pos[1] - TABLE.height, e.hit, e.cord); this.pocket = e.cord ? 0 : 0.35; }
   mark(pos, top) { const spinColor = (t) => this.spinColor(t), m = new THREE.Mesh(new THREE.RingGeometry(0.018, 0.03, 32), new THREE.MeshBasicMaterial({ color: spinColor(top), transparent: true, opacity: 0.95, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(pos[0], pos[1] - BALL.radius + 0.002, pos[2]); this.scene.add(m); this.marks.push({ m, t: 0 }); }
   project(p) { const v = V3(p).project(this.cam); return [(v.x + 1) / 2, (1 - v.y) / 2]; }
   /** Hit feedback: a flash at the ball and a short push of the camera, by the strength of the hit (0..1). */
@@ -140,11 +145,16 @@ export class View {
     if (this.art) { for (const R of this.rackets) R.updateMatrixWorld(true); this.art.update(sim, dt, this.cam); } else this.dummy(sim);
     const b = sim.ball, T = this.trail; this.ball.visible = !!b;
     if (b) { this.ball.position.set(...b.p); const w = Math.hypot(...b.w), a = Math.min(w * dt * sim.K.timeScale * 0.12, 0.6); if (w > 1) this.ball.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(V3(b.w).normalize(), a)); }
+    // trail: short, thin and only of the present shot. The bright part is right behind the ball; it gets shorter as the ball comes close to you, where the ring is.
+    const shot = sim.lastShot; if (shot !== T.shot) { T.shot = shot; T.pts.length = 0; } if (sim.netted) T.pts.splice(Math.max(0, T.pts.length - 4), 4);
     if (b && sim.phase !== 'serve' && this.show.trail) { const sp = spinParts(b.v, b.w), last = T.pts[0]; if (!last || Math.hypot(...sub(last.p, b.p)) > 0.03) { T.pts.unshift({ p: b.p.slice(), c: new THREE.Color(this.spinColor(sp.top)) }); if (T.pts.length > T.N) T.pts.pop(); } } else if (T.pts.length) T.pts.pop();
-    const P = T.mesh.geometry.attributes.position, C = T.mesh.geometry.attributes.color, cam = this.cam.position; for (let i = 0; i < T.N; i++) { const q = T.pts[Math.min(i, T.pts.length - 1)], k = Math.max(0, 1 - i / T.N), nx = T.pts[Math.min(i + 1, T.pts.length - 1)]; let u = [0, 0, 0]; if (q && nx && q !== nx) u = mul(unit(cross(sub(q.p, nx.p), sub(q.p, [cam.x, cam.y, cam.z]))), 0.017 * k); const p = q ? q.p : [0, -5, 0]; P.setXYZ(2 * i, p[0] + u[0], p[1] + u[1], p[2] + u[2]); P.setXYZ(2 * i + 1, p[0] - u[0], p[1] - u[1], p[2] - u[2]); const c = q ? q.c : { r: 0, g: 0, b: 0 }, al = i < T.pts.length ? 0.55 * k : 0; C.setXYZW(2 * i, c.r, c.g, c.b, al); C.setXYZW(2 * i + 1, c.r, c.g, c.b, al); } P.needsUpdate = C.needsUpdate = true;
-    this.marks = this.marks.filter((m) => { m.t += dt; m.m.scale.setScalar(1 + m.t * 1.6); m.m.material.opacity = Math.max(0, 0.95 - m.t * 1.1); if (m.t < 0.9) return true; this.scene.remove(m.m); m.m.geometry.dispose(); m.m.material.dispose(); return false; });
+    const mine = b && sim.P[0].human && b.v[2] > 0, close = mine ? clamp((b.p[2] - 0.1) / 1.3, 0, 1) : 0, len = 0.95 - 0.60 * close, alpha = 0.42 - 0.22 * close;
+    const P = T.mesh.geometry.attributes.position, C = T.mesh.geometry.attributes.color, cam = this.cam.position; let run = 0; for (let i = 0; i < T.N; i++) { const q = T.pts[Math.min(i, T.pts.length - 1)], nx = T.pts[Math.min(i + 1, T.pts.length - 1)], pv = i ? T.pts[Math.min(i - 1, T.pts.length - 1)] : null; if (q && pv) run += Math.hypot(...sub(q.p, pv.p)); const k = Math.max(0, 1 - run / len); let u = [0, 0, 0]; if (q && nx && q !== nx) u = mul(unit(cross(sub(q.p, nx.p), sub(q.p, [cam.x, cam.y, cam.z]))), 0.013 * k); const p = q ? q.p : [0, -5, 0]; P.setXYZ(2 * i, p[0] + u[0], p[1] + u[1], p[2] + u[2]); P.setXYZ(2 * i + 1, p[0] - u[0], p[1] - u[1], p[2] - u[2]); const c = q ? q.c : { r: 0, g: 0, b: 0 }, al = i < T.pts.length ? alpha * k * k : 0; C.setXYZW(2 * i, c.r, c.g, c.b, al); C.setXYZW(2 * i + 1, c.r, c.g, c.b, al); } P.needsUpdate = C.needsUpdate = true;
+    this.net.update(sim.paused ? 0 : dt); if (this.pocket > 0) { this.pocket -= dt; if (b && Math.abs(b.p[2]) < 0.12) this.ball.position.z += this.net.at(b.p[0], b.p[1] - TABLE.height); }
+    this.marks = this.marks.filter((m) => { m.t += dt; m.m.scale.setScalar(1 + m.t * 1.6); m.m.material.opacity = Math.max(0, 0.6 - m.t * 1.3); if (m.t < 0.46) return true; this.scene.remove(m.m); m.m.geometry.dispose(); m.m.material.dispose(); return false; });
     this.sparks = this.sparks.filter((f) => { f.t += dt; f.m.quaternion.copy(this.cam.quaternion); f.m.scale.setScalar(1 + f.t * (8 + 22 * f.k)); f.m.material.opacity = Math.max(0, (0.5 + 0.5 * f.k) * (1 - f.t * 5)); if (f.t < 0.2) return true; this.scene.remove(f.m); f.m.geometry.dispose(); f.m.material.dispose(); return false; });
-    const pl = sim.plan, q = this.cue, on = this.show.cue && pl && !pl.out && pl.to === 0 && sim.P[0].human && !sim.human.pending && sim.phase === 'rally' && sim.time < pl.tIdeal + 0.12; q.g.visible = !!on; if (on) { const u = Math.max(0, pl.tIdeal - sim.time); q.g.position.set(...pl.ideal.p); q.g.quaternion.copy(this.cam.quaternion); q.b.scale.setScalar(0.06 + u * 0.55); q.b.material.opacity = clamp(1.3 - u * 1.6, 0.12, 0.95); q.a.material.color.set(u < 0.03 ? 0x8dff9a : 0xffd35c); }
+    const pl = sim.plan, q = this.cue.g, u = pl && !pl.out && pl.to === 0 ? (pl.tIdeal - sim.time) / sim.K.timeScale : 9, on = this.show.cue && u < CUE.show && u > -0.10 && sim.P[0].human && !sim.human.pending && sim.phase === 'rally'; q.visible = on;
+    if (on) { const k = Math.max(0, u) / CUE.show; q.position.set(...pl.ideal.p); q.quaternion.copy(this.cam.quaternion); q.scale.setScalar(CUE.end + (CUE.start - CUE.end) * k); q.material.opacity = clamp((1 - k) * 2.4, 0, 0.85) * (u < 0 ? 1 + u / 0.10 : 1); q.material.color.set(u < 0.045 ? 0x8dff9a : 0xffe08a); }
     const c = this.rig.update(sim, sim.paused ? 0 : dt, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : this.show.sway, { p: this.camPos, look: this.art ? ART_CAMERA.look : 1.0 }); this.cam.position.set(...c.p); this.cam.up.set(Math.sin(c.roll), Math.cos(c.roll), 0); this.cam.lookAt(...c.at);
     if (this.art) this.art.film.render(this.scene, this.cam, dt); else this.r.render(this.scene, this.cam);
   }

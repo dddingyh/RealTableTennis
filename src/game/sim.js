@@ -137,10 +137,11 @@ export class Sim {
     this.makePlan(1 - by);
   }
   /** Predict the ball for the receiver (with the real physics): path after the bounce on his side and the comfortable contact. */
-  makePlan(to) {
-    const s = clone(this.ball), sgn = to === 0 ? 1 : -1, path = [], bn = [0, 0]; let t = this.time, live = false, tb = null, out = false; const serve = this.serveFlight;
+  /** after: the ball has just clipped the edge on `to`'s side and is on its new, unforeseen way. */
+  makePlan(to, after = false) {
+    const s = clone(this.ball), sgn = to === 0 ? 1 : -1, path = [], bn = [0, 0]; let t = this.time, live = after, tb = after ? t : null, out = false; const serve = this.serveFlight;
     for (let k = 0; k < 900; k++) {
-      const e = stepBall(s, H); t += H;
+      const e = stepBall(s, H, null, true); t += H;
       if (e) {
         if (e.type === 'floor') { if (!live) out = true; break; }
         if (e.type === 'net') { if (!e.cord) { out = true; break; } }
@@ -318,7 +319,8 @@ export class Sim {
   referee(e) {
     if (this.phase === 'point') { if (e.type !== 'net') this.emit('bounce', { ...e, dead: true }); return; }
     const by = this.lastBy, opp = 1 - by;
-    if (e.type === 'net') { this.cord = this.cord || e.cord; this.netted = true; this.emit('net', { cord: e.cord, by }); if (this.plan) { const w = this.P[opp]; if (e.cord && e.over) { const p = this.human.pending; this.makePlan(opp); this.human.pending = p; } else this.plan = { to: opp, out: true, tEnd: this.time }; if (!(e.cord && e.over)) w.idea = w.thinking = null; } return; }
+    if (e.type === 'side') { this.emit('rim', { pos: e.pos }); return; }                       // the side of the table below the edge does not count: the ball goes on to the floor
+    if (e.type === 'net') { this.cord = this.cord || e.cord; this.netted = true; this.emit('net', { cord: e.cord, by, pos: e.pos, hit: e.hit }); if (this.plan) { const w = this.P[opp]; if (e.cord && e.over) { const p = this.human.pending; this.makePlan(opp); this.human.pending = p; } else this.plan = { to: opp, out: true, tEnd: this.time }; if (!(e.cord && e.over)) w.idea = w.thinking = null; } return; }
     if (e.type === 'table') {
       this.bounces[e.side]++; this.emit('bounce', { ...e, by });
       if (this.serveFlight) {
@@ -327,7 +329,7 @@ export class Sim {
         if (e.side === by) return this.point(opp, 'serve');
       } else {
         if (e.side === by) return this.point(opp, this.netted ? 'net' : 'own');
-        if (this.bounces[opp] === 1) { this.good(by); return; }
+        if (this.bounces[opp] === 1) { this.good(by); if (e.edge && this.phase === 'rally' && this.plan) { this.edges = (this.edges || 0) + 1; const p = this.human.pending; this.P[opp].idea = null; this.makePlan(opp, true); this.human.pending = p; } return; }
       }
       return this.point(by, 'winner');                               // second bounce on the receiver's side
     }

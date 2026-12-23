@@ -63,9 +63,10 @@ function onEvents() {
         if (e.kind === 'serve') pop(e.label || '', `${Math.round(e.speed * 3.6)} km/h${e.clean ? '　击球干净' : ''}`, 700); else if (weak) pop(dr.aim > 0 ? '多往上摩擦' : '拍面后仰，往下切', '', 500); else if (e.crisp) pop('正好！', '发力加成', 450);
         if (host) host.send({ t: 'fb', timing: e.timing, ms: e.timingMs || 0, kind: e.kind, kmh: e.speed * 3.6, top: e.top, side: e.side_ });
       } else if (e.by === 1 && sim.P[0].human) { const i = $('incoming'); i.className = 'on ' + cls(e.top); i.textContent = `来球：${SHOT_CN[e.kind] || ''}　${spinText(e.top)}${Math.abs(e.side_) > 900 ? `　侧旋往${e.side_ > 0 ? '右' : '左'}拐` : ''}${sim.plan && sim.plan.side && !sim.plan.out ? (sim.plan.side === 'fh' ? '　→ 正手' : '　→ 反手') : ''}`; if (e.label) $('why').textContent = e.label; }
-    } else if (e.type === 'bounce') { if (e.type && e.pos) { if (e.side !== undefined) { sfx.table(4); view.mark(e.pos, sim.lastShot ? sim.lastShot.top : 0); } else if (!e.dead) sfx.floor(); } }
+    } else if (e.type === 'bounce') { if (e.type && e.pos) { if (e.side !== undefined) { if (e.edge) { sfx.edge(); pop('擦边！', '', 800); } else sfx.table(4); view.mark(e.pos, sim.lastShot ? sim.lastShot.top : 0); } else if (!e.dead) sfx.floor(); } }
     else if (e.type === 'streak') { paintScore(); if (e.n % 10 === 0) pop(`连续 ${e.n} 板`, '', 900); }
-    else if (e.type === 'net') sfx.net();
+    else if (e.type === 'net') { sfx.net(); view.netHit(e); }
+    else if (e.type === 'rim') sfx.edge();
     else if (e.type === 'whiff' && e.by === 0) { const [a, b] = MISS[e.reason]; pop(a, e.reason === 'reach' ? '' : `差了 ${Math.abs(Math.round(e.timingMs))} ms，${b}`); if (host) host.send({ t: 'fb', timing: 'whiff', ms: e.timingMs || 0, why: e.reason }); }
     else if (e.type === 'toss') { sfx.brush(); }
     else if (e.type === 'caught') pop('没打到，再抛一次', '', 800);
