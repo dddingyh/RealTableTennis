@@ -90,7 +90,7 @@ export class View {
   racketGoal(sim, i) {
     const p = sim.P[i], r = sim.right(i), f = i ? 1 : -1, ready = { p: [p.x + r * 0.2, 1.0, p.z + f * 0.42], n: unit([0, 0.05, f]), side: 'bh' }, st = p.stroke, t = sim.time;
     if (sim.phase === 'serve' && sim.server === i && sim.ball) {              // the racket is right behind the ball and goes up with it
-      const b = sim.ball.p, up = b[1] - sim.servePos(i)[1]; return { p: [b[0] + r * 0.015, b[1] - 0.03 - Math.min(0.1, Math.max(0, up) * 0.35), b[2] - f * (0.13 + Math.min(0.12, Math.max(0, up) * 0.4))], n: unit([0, 0.35, f]), side: 'fh', fast: 0.5 };
+      const b = sim.ball.p, up = b[1] - sim.servePos(i)[1]; return { p: [b[0] + r * 0.015, b[1] - 0.03 - Math.min(0.1, Math.max(0, up) * 0.35), b[2] - f * (0.13 + Math.min(0.12, Math.max(0, up) * 0.4))], n: unit([0, 0.35, f]), side: 'fh', fast: 0.5, serve: true };
     }
     const miss = p.human && st && st.kind === 'miss' ? t - st.t : 9;           // a swing at the air is played on the spot: it must never pull the racket to the far-away ball
     const next = p.human && sim.plan && !sim.plan.out && sim.plan.to === i;     // the next ball is already coming: cut the recovery short
@@ -105,7 +105,7 @@ export class View {
   /** Put the racket so that it turns about the HAND on the handle, not about the middle of the blade. The hand only drifts slowly to where the blade covers the target; at the hit it goes there at once. */
   pivot(s, R, g, own, dt) {
     const grip = new THREE.Vector3(0, 0.03, 0).applyQuaternion(s.q), arm = new THREE.Vector3(0, 0.125, 0).applyQuaternion(s.q);      // hand -> middle of the blade
-    if (!s.arm || !own) s.arm = arm.clone(); else s.arm.lerp(arm, 1 - Math.exp(-dt * (g.fast >= 1 ? 70 : 0.9)));
+    if (!s.arm || !own) s.arm = arm.clone(); else s.arm.lerp(arm, 1 - Math.exp(-dt * (g.fast >= 1 ? 70 : g.serve ? 9 : g.track < 0.12 ? 11 : 1.2)));       // free play about the hand; lined up with the ball for the serve and just before the hit
     R.position.set(s.p[0] - s.arm.x - grip.x, s.p[1] - s.arm.y - grip.y, s.p[2] - s.arm.z - grip.z);
   }
   spring(s, g, dt) {
@@ -127,7 +127,7 @@ export class View {
         this.spring(s, g, dt);
       } else s.p = lerp3(s.p, g.p, 1 - Math.exp(-dt * (g.fast >= 1 ? 90 : 10 + 45 * (g.fast ?? 0.1))));
       const q = live ? new THREE.Quaternion(...this.pose.q) : this.basis(g.n, g.side, sim.right(i)); s.q.slerp(q, live ? 1 - Math.exp(-dt * 60) : 1 - Math.exp(-dt * (g.fast >= 1 ? 80 : 16)));
-      R.visible = true; R.quaternion.copy(s.q); this.pivot(s, R, g, i === 0 && sim.P[0].human, dt);
+      R.visible = true; R.quaternion.copy(s.q); this.pivot(s, R, g, !!live, dt);
     }
     if (this.art) { for (const R of this.rackets) R.updateMatrixWorld(true); this.art.update(sim, dt, this.cam); } else this.dummy(sim);
     const b = sim.ball, T = this.trail; this.ball.visible = !!b;
