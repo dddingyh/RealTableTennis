@@ -31,7 +31,7 @@ python3 -m http.server 8000
 - **日漫**：夏日体育馆，日本动漫角色（VRM 模型）、落地窗、积雨云、逆光。
 - **实验室**：测试引擎用的简单画面，也是其他画面加载时的临时画面。
 
-画风只读取比赛状态，不影响物理、AI 和手感。代码在 `src/view/art/`：`human.js` 驱动真正的骨骼角色（站姿、步法、转体、握拍），`places.js` 是场馆，`film.js` 是景深、泛光和调色。人物素材的来源和授权见 [assets/CREDITS.md](assets/CREDITS.md)。
+画风只读取比赛状态，不影响物理、AI 和手感。代码在 `src/view/art/`：`human.js` 驱动真正的骨骼角色（站姿、步法、转体、握拍），`arena.js`、`places.js` 是场馆，`film.js` 是景深、泛光和调色。真实风的光影在 Blender 里提前算好，首次加载约 0.8 MB（`tools/blender/`，重新生成约半分钟）。人物素材的来源和授权见 [assets/CREDITS.md](assets/CREDITS.md)。
 
 ## 代码
 
