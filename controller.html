@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#a3231d">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>乒乓球拍</title>
-<link rel="stylesheet" href="css/controller.css?v=ae4bf2d8">
-<script type="importmap">{"imports":{"./src/audio/sfx.js":"./src/audio/sfx.js?v=ae4bf2d8","./src/config.js":"./src/config.js?v=ae4bf2d8","./src/controller/app.js":"./src/controller/app.js?v=ae4bf2d8","./src/controller/imu_sim.js":"./src/controller/imu_sim.js?v=ae4bf2d8","./src/controller/motion.js":"./src/controller/motion.js?v=ae4bf2d8","./src/game/ai.js":"./src/game/ai.js?v=ae4bf2d8","./src/game/rng.js":"./src/game/rng.js?v=ae4bf2d8","./src/game/sim.js":"./src/game/sim.js?v=ae4bf2d8","./src/game/styles.js":"./src/game/styles.js?v=ae4bf2d8","./src/input/desktop.js":"./src/input/desktop.js?v=ae4bf2d8","./src/main.js":"./src/main.js?v=ae4bf2d8","./src/net/client.js":"./src/net/client.js?v=ae4bf2d8","./src/net/host.js":"./src/net/host.js?v=ae4bf2d8","./src/net/protocol.js":"./src/net/protocol.js?v=ae4bf2d8","./src/net/transport.js":"./src/net/transport.js?v=ae4bf2d8","./src/physics/ball.js":"./src/physics/ball.js?v=ae4bf2d8","./src/physics/racket.js":"./src/physics/racket.js?v=ae4bf2d8","./src/physics/solve.js":"./src/physics/solve.js?v=ae4bf2d8","./src/physics/vec.js":"./src/physics/vec.js?v=ae4bf2d8","./src/ui/fx.js":"./src/ui/fx.js?v=ae4bf2d8","./src/view/art/arena.js":"./src/view/art/arena.js?v=ae4bf2d8","./src/view/art/film.js":"./src/view/art/film.js?v=ae4bf2d8","./src/view/art/human.js":"./src/view/art/human.js?v=ae4bf2d8","./src/view/art/index.js":"./src/view/art/index.js?v=ae4bf2d8","./src/view/art/kit.js":"./src/view/art/kit.js?v=ae4bf2d8","./src/view/art/places.js":"./src/view/art/places.js?v=ae4bf2d8","./src/view/scene.js":"./src/view/scene.js?v=ae4bf2d8","./vendor/three/extras.js":"./vendor/three/extras.js?v=ae4bf2d8","./vendor/three/three.module.min.js":"./vendor/three/three.module.min.js?v=ae4bf2d8"}}</script>
+<link rel="stylesheet" href="css/controller.css?v=b6ec8312">
+<script type="importmap">{"imports":{"./src/audio/sfx.js":"./src/audio/sfx.js?v=b6ec8312","./src/config.js":"./src/config.js?v=b6ec8312","./src/controller/app.js":"./src/controller/app.js?v=b6ec8312","./src/controller/imu_sim.js":"./src/controller/imu_sim.js?v=b6ec8312","./src/controller/motion.js":"./src/controller/motion.js?v=b6ec8312","./src/game/ai.js":"./src/game/ai.js?v=b6ec8312","./src/game/rng.js":"./src/game/rng.js?v=b6ec8312","./src/game/sim.js":"./src/game/sim.js?v=b6ec8312","./src/game/styles.js":"./src/game/styles.js?v=b6ec8312","./src/input/desktop.js":"./src/input/desktop.js?v=b6ec8312","./src/main.js":"./src/main.js?v=b6ec8312","./src/net/client.js":"./src/net/client.js?v=b6ec8312","./src/net/host.js":"./src/net/host.js?v=b6ec8312","./src/net/protocol.js":"./src/net/protocol.js?v=b6ec8312","./src/net/transport.js":"./src/net/transport.js?v=b6ec8312","./src/physics/ball.js":"./src/physics/ball.js?v=b6ec8312","./src/physics/racket.js":"./src/physics/racket.js?v=b6ec8312","./src/physics/solve.js":"./src/physics/solve.js?v=b6ec8312","./src/physics/vec.js":"./src/physics/vec.js?v=b6ec8312","./src/ui/fx.js":"./src/ui/fx.js?v=b6ec8312","./src/view/art/arena.js":"./src/view/art/arena.js?v=b6ec8312","./src/view/art/film.js":"./src/view/art/film.js?v=b6ec8312","./src/view/art/human.js":"./src/view/art/human.js?v=b6ec8312","./src/view/art/index.js":"./src/view/art/index.js?v=b6ec8312","./src/view/art/kit.js":"./src/view/art/kit.js?v=b6ec8312","./src/view/art/places.js":"./src/view/art/places.js?v=b6ec8312","./src/view/art/stroke.js":"./src/view/art/stroke.js?v=b6ec8312","./src/view/scene.js":"./src/view/scene.js?v=b6ec8312","./vendor/three/extras.js":"./vendor/three/extras.js?v=b6ec8312","./vendor/three/three.module.min.js":"./vendor/three/three.module.min.js?v=b6ec8312"}}</script>
 </head>
 <body>
 <main id="s-intro" class="screen">
@@ -24,11 +24,11 @@
   <div class="handle"><span>手握这里</span></div>
 </main>
 <main id="s-play" class="screen racket" hidden>
-  <button id="re" class="corner l">重新<br>对准</button><button id="pause" class="corner r">暂停</button>
-  <div class="blade"><span id="score" class="score">0 : 0</span><section id="card"><div id="fb">挥拍试试</div><div id="sub">往前上方带 = 上旋<br>往前下方切 = 下旋</div></section><div id="now"><b id="side">—</b><span id="face-t"></span></div></div>
+  <button id="pause" class="corner r">暂停</button>
+  <div class="blade"><span id="score" class="score">0 : 0</span><section id="card"><div id="fb">挥拍试试</div><div id="sub">往前上方带 = 上旋<br>往前下方切 = 下旋</div></section><button id="re">重新对准屏幕<small>顶端指向屏幕，点这里</small></button><div id="now"><b id="side">—</b><span id="face-t"></span></div></div>
   <div class="handle"><span>手握这里</span></div><span id="conn" class="pill">连接中</span>
 </main>
 <div id="toast" hidden></div>
-<script type="module" src="src/controller/app.js?v=ae4bf2d8"></script>
+<script type="module" src="src/controller/app.js?v=b6ec8312"></script>
 </body>
 </html>

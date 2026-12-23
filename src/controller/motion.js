@@ -15,7 +15,7 @@ export function createAxisCheck(order = 'xyz') {
   const C = { get err0() { return e0; }, get order() { return order_; }, get checks() { return n; }, get err() { return { ...err }; },
     /** a: acceleration incl. gravity, r: rotationRate. Returns true when the order has just been changed. */
     push(t, a, r) {
-      const m = len(a), steady = Math.abs(m - G) < 0.9, dt = clamp((t - tp) / 1000, 0, 0.1); tp = t;
+      const m = len(a), steady = Math.abs(m - G) < 0.45, dt = clamp((t - tp) / 1000, 0, 0.1); tp = t;
       if (!steady) { g0 = null; return false; }
       if (!g0) { g0 = unit(a); pred = Object.fromEntries(names.map((k) => [k, g0])); t0 = t; return false; }
       for (const k of names) { const w = mul(ORDERS[k](r), D); pred[k] = unit(add(pred[k], mul(cross(w, pred[k]), -dt))); }        // a world-fixed vector seen from the turning device
@@ -37,7 +37,12 @@ export function createMotion(opts = {}) {
   let q = null, tPrev = null, wPrev = null, vh = [0, 0, 0], yaw = 0, gate = 0, wantCenter = true, last = null, still = 0;
   let st = 'idle', pk = null, t0 = 0, pre = false, coolUntil = -1e9, back = 0, lifted = false;
   const axes = createAxisCheck(opts.order);
-  const api = { serve: false,
+  // The gyro alone slowly loses the heading. The operating system's own orientation (gyro + compass) does not, but its zero is arbitrary: remember the
+  // difference at the moment of centring and lead the gyro heading back to it whenever the hand is calm.
+  let ref = null, corrected = 0;
+  const api = { serve: false, get corrected() { return corrected; },
+    /** heading (rad, + = clockwise from above) of the phone's top edge and its horizontal share, from the deviceorientation event */
+    headingRef(he, share) { if (!q) return; const h = qrot(q, [0, 1, 0]), own = Math.hypot(h[0], h[2]); if (own < 0.5 || share < 0.5) return; const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), d = wrap(Math.atan2(h[0], -h[2]) - he); if (ref === null) { ref = d; return; } if (!last || last.w > 70 || last.sp > 1.2) return; const e = wrap(d - ref), k = clamp(e * 0.05, -0.012, 0.012); q = qnorm(qmul(qyaw(k), q)); corrected += Math.abs(k) / D; },
     get axes() { return axes; }, get sign() { return sign; }, get last() { return last; }, get ready() { return !!q; }, get rejected() { return back; },
     setAccSign(s) { if (s !== sign) { sign = s; q = null; } }, recenter() { wantCenter = true; },
     /** sample {t ms, accG:{x,y,z}, rot:{alpha,beta,gamma} deg/s} -> events [{type:'pre'|'swing'}] */
@@ -50,7 +55,7 @@ export function createMotion(opts = {}) {
       const k = clamp(dt / (calm ? 0.35 : 12), 0, 1), c = cross(up, [0, 1, 0]); q = qnorm(qmul(qexp(c, k), q));
       still = calm && Math.abs(am - G) < 0.5 && wm < 0.5 ? still + dt : 0;
       const aw = add(qrot(q, a), [0, -G, 0]), lk = Math.exp(-dt / (still > 0.12 ? 0.05 : C.leak)); vh = [0, 1, 2].map((i) => (vh[i] + aw[i] * dt) * lk);
-      if (wantCenter) { const h = heading(q); if (h !== null) { yaw = h; gate = 0; wantCenter = false; } }
+      if (wantCenter) { const h = heading(q); if (h !== null) { yaw = h; gate = 0; wantCenter = false; ref = null; } }
       const Q = qmul(qyaw(yaw), q), R = (v) => qrot(qyaw(yaw), v), axis = qrot(Q, [0, 1, 0]), n = qrot(Q, [0, 0, 1]), ww = R(qrot(q, w));
       const vg = cross(ww, mul(axis, C.lever)), va = add(R(vh), cross(ww, mul(axis, C.head)));
       const V = add(mul(vg, C.gyroShare), mul(va, 1 - C.gyroShare)), sp = len(V), fwd = -V[2] * Math.cos(gate) + V[0] * Math.sin(gate);

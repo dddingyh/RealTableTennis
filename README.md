@@ -60,6 +60,7 @@ node tests/e2e.mjs
 
 ```bash
 node tests/sensor_e2e.mjs
+node tests/pose.mjs looper        # 对手的关节角度、球拍是否真的碰到球（speed / chopper / tricky 同理）
 ```
 
 `sensor_e2e.mjs` 用浏览器仿真的真实传感器事件检查手机页的轴向；`tests/compare_sports.mjs` 是和网球的物理容错对比；两个 e2e 需要 Playwright 和 Chromium。

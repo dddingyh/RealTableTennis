@@ -156,7 +156,7 @@ export function chooseServe(sim, i) {
   const me = sim.P[i], lv = me.level, rng = sim.rng, dirZ = i === 0 ? -1 : 1, kind = rng.weighted(me.style.serves), mem = me.memory;
   const zones = Object.entries(TARGETS).map(([z]) => [z, 0.5 + 2 * mem.rate(z, 'back')]), zone = rng.weighted(zones), k = sim.right(1 - i), tx = TARGETS[zone] * k * 0.85;
   const cfg = { underShort: [-3000, 0, 0.5, 0.1], sideUnder: [-1700, 2100, 0.72, 0.25], topLong: [2600, 0, 1.18, 1], sideTop: [1300, 2300, 0.95, 0.6], noSpin: [-150, 0, 0.55, 0.15] }[kind];
-  const q = 0.55 + 0.45 * lv.pace, p = sim.servePos(i), side = cfg[1] * (rng.chance(0.75) ? 1 : -1) * k;
+  const q = 0.55 + 0.45 * lv.pace, q0 = sim.servePos(i), p = [q0[0], q0[1] + 0.06, q0[2]], side = cfg[1] * (rng.chance(0.75) ? 1 : -1) * k;
   const s = solveServe(p, tx, cfg[2], cfg[0] * q, side * q, dirZ, cfg[3] * lv.pace);
   return s && { ...s, kind, zone, p, label: `发${SERVE_CN[kind]} → ${ZONE_CN[zone]}` };
 }

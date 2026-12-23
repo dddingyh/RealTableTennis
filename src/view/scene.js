@@ -89,8 +89,8 @@ export class View {
   }
   racketGoal(sim, i) {
     const p = sim.P[i], r = sim.right(i), f = i ? 1 : -1, ready = { p: [p.x + r * 0.2, 1.0, p.z + f * 0.42], n: unit([0, 0.05, f]), side: 'bh' }, st = p.stroke, t = sim.time;
-    if (sim.phase === 'serve' && sim.server === i && sim.ball) {              // the racket is right behind the ball and goes up with it
-      const b = sim.ball.p, up = b[1] - sim.servePos(i)[1]; return { p: [b[0] + r * 0.015, b[1] - 0.03 - Math.min(0.1, Math.max(0, up) * 0.35), b[2] - f * (0.13 + Math.min(0.12, Math.max(0, up) * 0.4))], n: unit([0, 0.35, f]), side: 'fh', fast: 0.5, serve: true };
+    if (sim.phase === 'serve' && sim.server === i && sim.ball) {              // racket waits behind and below the ball, draws back while it is in the air, meets it on the way down
+      const b = sim.servePos(i), t = sim.tossClock ?? -1, back = t > 0 ? Math.sin(clamp(t / 0.60, 0, 1) * Math.PI) : 0; return { p: [b[0] + r * (0.015 + 0.10 * back), b[1] - 0.02 - 0.05 * back, b[2] - f * (0.13 + 0.20 * back)], n: unit([0, 0.35, f]), side: 'fh', fast: 0.5, serve: true };
     }
     const miss = p.human && st && st.kind === 'miss' ? t - st.t : 9;           // a swing at the air is played on the spot: it must never pull the racket to the far-away ball
     const next = p.human && sim.plan && !sim.plan.out && sim.plan.to === i;     // the next ball is already coming: cut the recovery short
@@ -144,7 +144,7 @@ export class View {
     this.marks = this.marks.filter((m) => { m.t += dt; m.m.scale.setScalar(1 + m.t * 1.6); m.m.material.opacity = Math.max(0, 0.95 - m.t * 1.1); if (m.t < 0.9) return true; this.scene.remove(m.m); m.m.geometry.dispose(); m.m.material.dispose(); return false; });
     this.sparks = this.sparks.filter((f) => { f.t += dt; f.m.quaternion.copy(this.cam.quaternion); f.m.scale.setScalar(1 + f.t * (8 + 22 * f.k)); f.m.material.opacity = Math.max(0, (0.5 + 0.5 * f.k) * (1 - f.t * 5)); if (f.t < 0.2) return true; this.scene.remove(f.m); f.m.geometry.dispose(); f.m.material.dispose(); return false; });
     const pl = sim.plan, q = this.cue, on = this.show.cue && pl && !pl.out && pl.to === 0 && sim.P[0].human && !sim.human.pending && sim.phase === 'rally' && sim.time < pl.tIdeal + 0.12; q.g.visible = !!on; if (on) { const u = Math.max(0, pl.tIdeal - sim.time); q.g.position.set(...pl.ideal.p); q.g.quaternion.copy(this.cam.quaternion); q.b.scale.setScalar(0.06 + u * 0.55); q.b.material.opacity = clamp(1.3 - u * 1.6, 0.12, 0.95); q.a.material.color.set(u < 0.03 ? 0x8dff9a : 0xffd35c); }
-    const me = sim.P[0]; this.camX = (this.camX || 0) + ((sim.P[0].human ? me.x * 0.35 : 0) - (this.camX || 0)) * (1 - Math.exp(-dt * 4)); this.kick *= Math.exp(-dt * 9); this.cam.position.set(this.camPos[0] + this.camX, this.camPos[1] + this.kick * 0.012, this.camPos[2] - this.kick * 0.07); this.cam.lookAt(this.camX * 0.6, this.art ? ART_CAMERA.look : 1.0, 0);
+    const me = sim.P[0]; this.camX = (this.camX || 0) + ((sim.P[0].human ? me.x * 0.35 : 0) - (this.camX || 0)) * (1 - Math.exp(-dt * 4)); this.camB = (this.camB || 0) + ((me.human ? clamp(me.z - 1.85, 0, 2) : 0) - (this.camB || 0)) * (1 - Math.exp(-dt * 3.2)); this.kick *= Math.exp(-dt * 9); this.cam.position.set(this.camPos[0] + this.camX, this.camPos[1] + this.kick * 0.012 + this.camB * 0.10, this.camPos[2] - this.kick * 0.07 + this.camB * 0.85); this.cam.lookAt(this.camX * 0.6, this.art ? ART_CAMERA.look : 1.0, 0);
     if (this.art) this.art.film.render(this.scene, this.cam, dt); else this.r.render(this.scene, this.cam);
   }
 }

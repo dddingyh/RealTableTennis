@@ -51,11 +51,11 @@ function feedback(m) {
 
 // ---- sensors
 function feed(s) {
-  S.samples++; motion.serve = S.phase === 'serve' && S.youServe;
+  S.samples++; if (S.samples % 30 === 0 || S.phase !== S.lastPhase) { S.lastPhase = S.phase; motion.serve = S.phase === 'serve' && S.youServe; }
   for (const e of motion.push(s)) {
     if (e.type === 'toss') { if (S.phase === 'serve' && S.youServe) send({ t: 'toss', ts: e.ts + S.off }); }
     else if (e.type === 'pre') send({ t: 'swingpre', ts: e.ts + S.off });
-    else { S.swings++; send({ t: 'swing', V: e.V, n: e.n, side: S.grip === 'shake' ? e.side : null, dps: e.dps, ts: e.ts + S.off }); }
+    else { S.swings++; motion.serve = false; send({ t: 'swing', V: e.V, n: e.n, side: S.grip === 'shake' ? e.side : null, dps: e.dps, ts: e.ts + S.off }); }
   }
   const l = motion.last; if (!l || !S.playing) return;
   if (s.t - S.poseT > 15) { S.poseT = s.t; send({ t: 'pose', q: l.q.map((v) => +v.toFixed(4)), side: S.grip === 'shake' ? l.side : null, sp: +l.sp.toFixed(2), ts: s.t + S.off }, { unreliable: true }); }
@@ -65,13 +65,14 @@ function feed(s) {
   }
 }
 // sensor diagnostics travel with the copied data, so that a problem on a particular phone can be seen without having that phone
-setInterval(() => { if (!client || document.hidden || S.samples === S.dn) return; const n = performance.now(), hz = (S.samples - (S.dn || 0)) * 1000 / (n - (S.dt || n - 1000)); S.dn = S.samples; S.dt = n; const x = motion.axes; send({ t: 'diag', hz: Math.round(hz), order: x.order, sign: motion.sign, signDone: !!S.signDone, checks: x.checks, errXyz: +x.err.xyz.toFixed(3), errZxy: +x.err.zxy.toFixed(3), err0: +x.err0.toFixed(3), swings: S.swings }); }, 2000);
+setInterval(() => { if (!client || document.hidden || S.samples === S.dn) return; const n = performance.now(), hz = (S.samples - (S.dn || 0)) * 1000 / (n - (S.dt || n - 1000)); S.dn = S.samples; S.dt = n; const x = motion.axes; send({ t: 'diag', hz: Math.round(hz), order: x.order, sign: motion.sign, signDone: !!S.signDone, checks: x.checks, errXyz: +x.err.xyz.toFixed(3), errZxy: +x.err.zxy.toFixed(3), err0: +x.err0.toFixed(3), fixed: Math.round(motion.corrected), swings: S.swings }); }, 2000);
 function onMotion(e) {
   const a = e.accelerationIncludingGravity, r = e.rotationRate; if (!a || a.x === null) return; const now = performance.now(); let t = e.timeStamp; if (!(t > 0) || Math.abs(t - now) > 500) t = now;
   S.acc = a; feed({ t, accG: { x: a.x, y: a.y, z: a.z }, rot: r ? { alpha: r.alpha || 0, beta: r.beta || 0, gamma: r.gamma || 0 } : null });
 }
 // iOS reports gravity with the opposite sign to the specification; decide from the orientation event instead of trusting the platform name
 function onOrient(e) {
+  if (e.beta !== null && e.alpha !== null && motion.ready) { const A = e.alpha / 57.2958, B = e.beta / 57.2958, x = -Math.sin(A) * Math.cos(B), y = Math.cos(A) * Math.cos(B); motion.headingRef(Math.atan2(x, y), Math.hypot(x, y)); }        // top edge of the phone seen from above
   if (e.beta === null || !S.acc || S.signDone) return; const b = e.beta / 57.2958, g = e.gamma / 57.2958, up = [-Math.cos(b) * Math.sin(g), Math.sin(b), Math.cos(b) * Math.cos(g)], a = S.acc, d = up[0] * a.x + up[1] * a.y + up[2] * a.z, m = Math.hypot(a.x, a.y, a.z);
   if (Math.abs(m - 9.81) > 1.5 || Math.abs(d) < 7) return; S.signVotes += Math.sign(d); if (Math.abs(S.signVotes) >= 8) { motion.setAccSign(Math.sign(S.signVotes)); S.signDone = true; }
 }

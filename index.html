@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>乒乓实验室</title>
-<link rel="stylesheet" href="css/style.css?v=ae4bf2d8">
-<script type="importmap">{"imports":{"./src/audio/sfx.js":"./src/audio/sfx.js?v=ae4bf2d8","./src/config.js":"./src/config.js?v=ae4bf2d8","./src/controller/app.js":"./src/controller/app.js?v=ae4bf2d8","./src/controller/imu_sim.js":"./src/controller/imu_sim.js?v=ae4bf2d8","./src/controller/motion.js":"./src/controller/motion.js?v=ae4bf2d8","./src/game/ai.js":"./src/game/ai.js?v=ae4bf2d8","./src/game/rng.js":"./src/game/rng.js?v=ae4bf2d8","./src/game/sim.js":"./src/game/sim.js?v=ae4bf2d8","./src/game/styles.js":"./src/game/styles.js?v=ae4bf2d8","./src/input/desktop.js":"./src/input/desktop.js?v=ae4bf2d8","./src/main.js":"./src/main.js?v=ae4bf2d8","./src/net/client.js":"./src/net/client.js?v=ae4bf2d8","./src/net/host.js":"./src/net/host.js?v=ae4bf2d8","./src/net/protocol.js":"./src/net/protocol.js?v=ae4bf2d8","./src/net/transport.js":"./src/net/transport.js?v=ae4bf2d8","./src/physics/ball.js":"./src/physics/ball.js?v=ae4bf2d8","./src/physics/racket.js":"./src/physics/racket.js?v=ae4bf2d8","./src/physics/solve.js":"./src/physics/solve.js?v=ae4bf2d8","./src/physics/vec.js":"./src/physics/vec.js?v=ae4bf2d8","./src/ui/fx.js":"./src/ui/fx.js?v=ae4bf2d8","./src/view/art/arena.js":"./src/view/art/arena.js?v=ae4bf2d8","./src/view/art/film.js":"./src/view/art/film.js?v=ae4bf2d8","./src/view/art/human.js":"./src/view/art/human.js?v=ae4bf2d8","./src/view/art/index.js":"./src/view/art/index.js?v=ae4bf2d8","./src/view/art/kit.js":"./src/view/art/kit.js?v=ae4bf2d8","./src/view/art/places.js":"./src/view/art/places.js?v=ae4bf2d8","./src/view/scene.js":"./src/view/scene.js?v=ae4bf2d8","./vendor/three/extras.js":"./vendor/three/extras.js?v=ae4bf2d8","./vendor/three/three.module.min.js":"./vendor/three/three.module.min.js?v=ae4bf2d8"}}</script>
+<link rel="stylesheet" href="css/style.css?v=b6ec8312">
+<script type="importmap">{"imports":{"./src/audio/sfx.js":"./src/audio/sfx.js?v=b6ec8312","./src/config.js":"./src/config.js?v=b6ec8312","./src/controller/app.js":"./src/controller/app.js?v=b6ec8312","./src/controller/imu_sim.js":"./src/controller/imu_sim.js?v=b6ec8312","./src/controller/motion.js":"./src/controller/motion.js?v=b6ec8312","./src/game/ai.js":"./src/game/ai.js?v=b6ec8312","./src/game/rng.js":"./src/game/rng.js?v=b6ec8312","./src/game/sim.js":"./src/game/sim.js?v=b6ec8312","./src/game/styles.js":"./src/game/styles.js?v=b6ec8312","./src/input/desktop.js":"./src/input/desktop.js?v=b6ec8312","./src/main.js":"./src/main.js?v=b6ec8312","./src/net/client.js":"./src/net/client.js?v=b6ec8312","./src/net/host.js":"./src/net/host.js?v=b6ec8312","./src/net/protocol.js":"./src/net/protocol.js?v=b6ec8312","./src/net/transport.js":"./src/net/transport.js?v=b6ec8312","./src/physics/ball.js":"./src/physics/ball.js?v=b6ec8312","./src/physics/racket.js":"./src/physics/racket.js?v=b6ec8312","./src/physics/solve.js":"./src/physics/solve.js?v=b6ec8312","./src/physics/vec.js":"./src/physics/vec.js?v=b6ec8312","./src/ui/fx.js":"./src/ui/fx.js?v=b6ec8312","./src/view/art/arena.js":"./src/view/art/arena.js?v=b6ec8312","./src/view/art/film.js":"./src/view/art/film.js?v=b6ec8312","./src/view/art/human.js":"./src/view/art/human.js?v=b6ec8312","./src/view/art/index.js":"./src/view/art/index.js?v=b6ec8312","./src/view/art/kit.js":"./src/view/art/kit.js?v=b6ec8312","./src/view/art/places.js":"./src/view/art/places.js?v=b6ec8312","./src/view/art/stroke.js":"./src/view/art/stroke.js?v=b6ec8312","./src/view/scene.js":"./src/view/scene.js?v=b6ec8312","./vendor/three/extras.js":"./vendor/three/extras.js?v=b6ec8312","./vendor/three/three.module.min.js":"./vendor/three/three.module.min.js?v=b6ec8312"}}</script>
 </head>
 <body>
 <div id="stage">
@@ -51,9 +51,9 @@
 </aside>
 <div id="intro"><div>
   <h1>乒乓实验室</h1>
-  <p>测试用手机当球拍、靠真实物理对打行不行。</p>
-  <div class="go"><button id="i-phone" class="btn">用手机当球拍</button><button id="i-mouse" class="btn ghost">先用鼠标试试</button><button id="i-demo" class="btn ghost">看 AI 对打</button></div>
+  <div id="i-qrbox"><canvas id="i-qr"></canvas><div><p id="i-st">正在准备二维码…</p><p id="i-code"></p></div></div>
+  <div class="go"><button id="i-mouse" class="btn ghost">不用手机，先用鼠标打</button><button id="i-demo" class="btn ghost">看 AI 对打</button></div>
 </div></div>
-<script type="module" src="src/main.js?v=ae4bf2d8"></script>
+<script type="module" src="src/main.js?v=b6ec8312"></script>
 </body>
 </html>

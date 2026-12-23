@@ -16,7 +16,7 @@ const view = new View($('gl'), cfg.art, cfg.style, (l) => { const e = $('art-st'
 
 function newSim() {
   if (sim) keepShots(); const other = { looper: 'chopper', chopper: 'looper', speed: 'tricky', tricky: 'speed' }[cfg.style];
-  sim = new Sim({ mode: started ? cfg.mode : 'demo', seed: (Math.random() * 1e9) | 0, styles: [other, cfg.style], levels: [Math.max(2, cfg.level), started ? cfg.level : 3], hands: [hand, 'R'], feed: { spin: cfg.spin, speed: cfg.fspeed }, tuning: { ASSIST: cfg.assist, timeScale: cfg.ts, BIAS0: cfg.bias } });
+  sim = new Sim({ mode: started ? cfg.mode : 'match', seed: (Math.random() * 1e9) | 0, styles: [other, cfg.style], levels: [Math.max(2, cfg.level), cfg.level], hands: [hand, 'R'], feed: { spin: cfg.spin, speed: cfg.fspeed }, tuning: { ASSIST: cfg.assist, timeScale: cfg.ts, BIAS0: cfg.bias } });
   view.setOpponent(STYLES[cfg.style].color, cfg.style); $('ideas').innerHTML = ''; $('why').textContent = ''; $('shot').innerHTML = ''; paintScore(); window.__lab = { sim, view, cfg, get host() { return host; } };
 }
 function keepShots() { logShots.push(...sim.human.shots); if (logShots.length > 600) logShots = logShots.slice(-600); }
@@ -66,7 +66,7 @@ function onEvents() {
     else if (e.type === 'let') pop('擦网重发');
     else if (e.type === 'point') { $('incoming').className = ''; if (sim.mode !== 'feed') { const w = e.winner === 0, hum = sim.P[0].human; pop(hum ? (w ? '得分' : '丢分') : `${sim.P[e.winner].style.name}得分`, `${e.why === 'winner' ? (w || !hum ? '对方没接到' : '没接到') : (hum ? (w ? '对方' : '你') : '') + WHY[e.why]}　${e.rally} 拍`, 1150); if (hum) { w ? sfx.won() : sfx.lost(); if (host) host.send({ t: 'res', won: w }); } } else if (e.loser === 0 && e.why !== 'winner') pop(WHY[e.why], '', 600); paintScore(); }
     else if (e.type === 'over') pop(e.winner === 0 ? '你赢了' : '对手赢了', '挥拍或按空格再来一局', 60000);
-    else if (e.type === 'serve-ready') { paintScore(); if (e.by === 0 && sim.P[0].human) pop('你发球', phoneLive() ? '① 球拍往上抬，把球抛起　② 往前挥打出去' : '先挥一下抛球，球在空中时再挥一下打出去', 1500); }
+    else if (e.type === 'serve-ready') { paintScore(); if (e.by === 0 && sim.P[0].human) pop('你发球', phoneLive() ? '① 往上抬，把球抛起　② 球落下来时往前挥' : '挥一下抛球，球落下来时再挥一下', 1500); }
   }
 }
 const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0), sd = (a) => { const m = mean(a); return Math.sqrt(mean(a.map((x) => (x - m) ** 2))); };
@@ -88,32 +88,33 @@ function pause() { if (!started) return; sim.paused = !sim.paused; if (sim.pause
 const phoneLive = () => !!(view.pose && performance.now() - view.pose.at < 1500);
 function onPhone(m) {
   const R = hand === 'L' ? { L: 'fh', R: 'bh' } : { R: 'fh', L: 'bh' };
-  if (m.t === 'hello') { inMode = `手机 ${m.grip === 'pen' ? '直拍' : '横拍'} ${m.ua}`; if (m.hand !== hand) { hand = m.hand; if (sim) sim.P[0].hand = hand; } if (!started) begin(cfg.mode === 'demo' ? 'match' : cfg.mode); lastState = ''; pushState(); }
+  if (m.t === 'hello') { inMode = `手机 ${m.grip === 'pen' ? '直拍' : '横拍'} ${m.ua}`; if (m.hand !== hand) { hand = m.hand; if (sim) sim.P[0].hand = hand; } if (!started) introReady(); lastState = ''; pushState(); }
   else if (m.t === 'diag') diag = { ...m, rttMs: host.rttMs };
   else if (m.t === 'pose') { view.pose = { q: m.q, at: performance.now() }; if (m.sp < 2) sim.setPose(m.side ? R[m.side] : null); }
   else if (m.t === 'toss') sim.tossUp();
   else if (m.t === 'swingpre') sim.swingPre();
   else if (m.t === 'swing') swing({ V: m.V, n: m.n, side: null, ageMs: m.ageMs });
-  else if (m.t === 'btn') { if (m.id === 'pause') pause(); else sim.recenter(); }
+  else if (m.t === 'btn') { if (m.id === 'pause') pause(); else { if (!started) begin(cfg.mode === 'demo' ? 'match' : cfg.mode); sim.recenter(); } }
 }
 function connectPhone() {
   if (host) return; $('ph-go').hidden = true; $('ph-msg').textContent = '正在准备…';
   host = createRemoteHost({ local: qs.get('local') === '1', controllerBase: new URL('controller.html', location.href).href, onMessage: onPhone, onStatus: (st) => {
-    const ok = st.connected; $('ph-st').textContent = ok ? `已连接${st.rttMs != null ? ` ${st.rttMs} ms` : ''}` : ''; $('qr').hidden = ok || st.state === 'starting';
+    const ok = st.connected; $('ph-st').textContent = ok ? `已连接${st.rttMs != null ? ` ${st.rttMs} ms` : ''}` : ''; $('qr').hidden = ok || st.state === 'starting'; if (!started) { if (ok) introReady(); else { $('i-qrbox').classList.remove('ready'); drawQR($('i-qr'), st.controllerUrl, 6).catch(() => {}); $('i-st').textContent = st.message && st.state !== 'waiting' ? st.message : '用手机扫码，手机就是球拍'; $('i-code').textContent = st.roomCode; } }
     if (!ok) { drawQR($('qr'), st.controllerUrl, 5).catch(() => {}); $('ph-msg').innerHTML = ''; const t = document.createElement('span'); t.textContent = (location.protocol !== 'https:' && qs.get('local') !== '1' ? '注意：手机只在 HTTPS 页面开放动作感应，请部署后再扫码。' : '手机扫码，或打开同一网址输入房间号 ') + ' '; const b = document.createElement('b'); b.textContent = st.roomCode; $('ph-msg').append(t, b); if (st.message) { const p = document.createElement('div'); p.textContent = st.message; $('ph-msg').append(p); } } else $('ph-msg').textContent = '手机转动，画面里的球拍跟着转。左右偏了就在手机上重新对准。';
   } });
 }
 let lastState = ''; function pushState() { if (!host) return; const s = { t: 'state', phase: sim.phase, youServe: sim.server === 0, you: sim.score[0], ai: sim.score[1], paused: sim.paused }, k = JSON.stringify(s); if (k !== lastState) { lastState = k; host.send(s); } }
 $('ph-go').onclick = connectPhone;
-function begin(mode) { started = true; cfg.mode = mode; $('intro').hidden = true; paintMode(); modeUi(); unlock(); newSim(); }
-$('i-phone').onclick = () => { unlock(); $('intro').hidden = true; document.body.classList.remove('noside'); view.resize(); connectPhone(); $('phone').scrollIntoView({ block: 'center' }); };
+function begin(mode) { if (mode !== 'demo' && host && !host.hello) $('ph-go').hidden = true; started = true; cfg.mode = mode; $('intro').hidden = true; paintMode(); modeUi(); unlock(); newSim(); sim.phaseT = mode === 'demo' ? 0.8 : 1.8; if (mode !== 'demo') pop('准备', '', 1300); }
+function introReady() { $('i-qrbox').classList.add('ready'); $('i-st').textContent = '手机连上了。把手机顶端指向屏幕，在手机上点“我正指着屏幕”，就开始。'; $('i-code').textContent = ''; }
 $('i-mouse').onclick = () => begin(cfg.mode === 'demo' ? 'match' : cfg.mode); $('i-demo').onclick = () => begin('demo');
 
 // preview copy (<html data-preview>): hosted where the browser gives the page neither motion sensors nor WebRTC, so no phone racket there
-if (document.documentElement.hasAttribute('data-preview')) { $('i-phone').hidden = $('ph-go').hidden = true; $('i-mouse').classList.remove('ghost'); $('i-mouse').textContent = '用鼠标或手指打'; $('ph-msg').textContent = '这个预览页不能连手机球拍，部署到 GitHub Pages 后才能用。'; }
+if (document.documentElement.hasAttribute('data-preview')) { $('i-qrbox').hidden = $('ph-go').hidden = true; $('i-mouse').classList.remove('ghost'); $('i-mouse').textContent = '用鼠标或手指打'; $('ph-msg').textContent = '这个预览页不能连手机球拍，部署到 GitHub Pages 后才能用。'; }
 // ------------------------------------------------------------------ loop
 if (innerWidth < 860) document.body.classList.add('noside');
 modeUi(); paintStyles(); paintPreset(); newSim(); paintStats(); new ResizeObserver(() => view.resize()).observe($('stage'));
+if (!document.documentElement.hasAttribute('data-preview')) connectPhone();
 let last = performance.now(), n = 0;
-function frame(t) { const dt = Math.min(0.05, Math.max(0, (t - last) / 1000)); last = t; sim.step(dt); onEvents(); view.render(sim, dt); fx.draw(dt, cfg.art === 'anime'); if (++n % 10 === 0) { pushState(); paintStats(); if (sim.human.nBias > 4 && phoneLive()) { cfg.bias = Math.round(sim.human.bias); if (n % 600 === 0) save(); } } requestAnimationFrame(frame); }
+function frame(t) { const dt = Math.min(0.05, Math.max(0, (t - last) / 1000)); last = t; if (started) sim.step(dt); onEvents(); view.render(sim, dt); fx.draw(dt, cfg.art === 'anime'); if (++n % 10 === 0) { pushState(); paintStats(); if (sim.human.nBias > 4 && phoneLive()) { cfg.bias = Math.round(sim.human.bias); if (n % 600 === 0) save(); } } requestAnimationFrame(frame); }
 requestAnimationFrame(frame);

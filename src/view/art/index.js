@@ -4,6 +4,7 @@ import { loadHuman, trimSkin } from './human.js';
 import { gym, contact } from './places.js';
 import { arena } from './arena.js';
 import { Film } from './film.js';
+import { strokeGoal } from './stroke.js';
 
 export const ARTS = {
   real: { name: '真实', place: arena, env: 'dark', ball: 0.30, spin: { top: 0xff8a3c, back: 0x49b6ff, flat: 0xf4f1e6 },
@@ -29,15 +30,15 @@ export async function createArt(name, renderer, styleKey, prog) {
   const A = ARTS[name], base = new URL('../../../assets/', import.meta.url).href, opp0 = await human(name, styleKey, base, prog);
   const scene = new THREE.Scene(), env = environment(A.env, renderer); scene.environment = env.texture; const place = await A.place(scene, base); if (!place.table) scene.add(makeTable(A.table)); const under = contact(2.6, 3.9, name === 'real' ? 0 : 0.38), foot = contact(1.15, 0.8, name === 'real' ? 0.6 : 0.42); scene.add(under, foot);
   const ball = makeBall(A.ball), rackets = place.racket ? [place.racket(), place.racket()] : [makeRacket(), makeRacket()], film = new Film(renderer, A.film); let opp = opp0, key = styleKey, dead = false; scene.add(opp.root);
-  const q = new THREE.Quaternion(), p = V();
   return {
     A, scene, ball, rackets, film, spin: A.spin, cheer: place.cheer,
     async setOpponent(k) { if (k === key) return; key = k; const h = await human(name, k, base, prog); if (dead || key !== k) return; scene.remove(opp.root); for (const o of opp.meshes) { o.geometry.dispose(); for (const m of [].concat(o.material)) { for (const t of [...Object.values(m), ...Object.values(m.uniforms || {}).map((u) => u && u.value)]) if (t && t.isTexture) t.dispose(); m.dispose(); } } opp = h; scene.add(opp.root); },
     event(e) { if (e.type === 'point') { opp.feel(e.winner === 1 ? 'happy' : 'sad', 1.8); place.cheer(Math.min(1, 0.45 + e.rally * 0.07)); } },
     update(sim, dt) {
-      const o = sim.P[1]; opp.pose(o, o.hand === 'L' ? 'L' : 'R', { q: q.copy(rackets[1].quaternion), p: p.copy(rackets[1].position) }, sim.ball && sim.ball.p, dt, 1); foot.position.x = o.x; foot.position.z = o.z - 0.12;
+      const o = sim.P[1]; opp.pose(o, o.hand === 'L' ? 'L' : 'R', strokeGoal(sim, 1), rackets[1], sim.ball && sim.ball.p, dt, 1); foot.position.x = o.x; foot.position.z = o.z - 0.12;
       place.update(sim, dt);
     },
+    get figure() { return opp; },
     dispose() { dead = true; env.dispose(); film.dispose(); if (place.mirror) place.mirror.dispose(); },
   };
 }
