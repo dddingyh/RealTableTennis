@@ -22,9 +22,11 @@ const K = {
   fhDrive: [[0, 40, 20, 0], [0.26, 118, 8, -12, 0.30, -0.10, 0.22], [0.44, 22, 38, -20, -0.02, 0.18, -0.24], [0.85, 40, 20, 0]],
   fhLoop: [[0, 40, 20, 0], [0.30, 122, -22, -18, 0.28, -0.32, 0.22], [0.47, 25, 62, -26, -0.02, 0.36, -0.14], [0.95, 40, 20, 0]],
   bhDrive: [[0, 40, 20, 0], [0.26, -100, 5, -12, -0.10, -0.06, 0.12], [0.42, -20, 35, -18, 0.08, 0.14, -0.26], [0.85, 40, 20, 0]],
+  fhWide: [[0, 5, 15, 0], [0.24, 105, 10, -10, 0.42, -0.06, 0.05], [0.42, -5, 34, -18, -0.05, 0.16, -0.24], [0.85, 5, 15, 0]],             // take-back straight to the side, as measured on a real phone
+  bhWide: [[0, 5, 15, 0], [0.26, -75, 8, -8, -0.25, -0.05, 0.05], [0.44, 75, 20, -14, 0.38, 0.08, -0.06], [0.90, 5, 15, 0]],            // a backhand that sweeps far to the side
   push: [[0, 40, 20, 0], [0.26, 75, 40, 34, 0.12, 0.18, 0.10], [0.46, 60, 2, 42, 0.05, -0.08, -0.26], [0.9, 40, 20, 0]],
 };
-export const STROKES = Object.keys(K).filter((k) => k !== 'ready' && k !== 'lift');
+export const STROKES = Object.keys(K).filter((k) => k !== 'ready' && k !== 'lift' && k !== 'fhWide' && k !== 'bhWide');
 export class PhoneSim {
   constructor({ hz = 60, seed = 1, noise = 1, bias = 0.6, flip = 1, order = 'xyz' } = {}) { this.order = order; this.dt = 1000 / hz; this.t = 0; this.next = 0; this.cur = null; this.flip = flip; this.s = seed; this.noise = noise; this.b = [bias, -bias * 0.7, bias * 0.5]; this.last = null; }
   rnd() { this.s = (this.s * 16807) % 2147483647; return this.s / 2147483647 - 0.5; }

@@ -26,7 +26,7 @@ export function play({ person = CASUAL, seed = 1, seconds = 200, sim: so = {}, a
     const sweep = (side === 'fh' ? -50 : 50) * s.right(0), head = sweep + aim * 28 + g.gauss(0, person.yaw); let pitch = p0 + g.gauss(0, person.pitch);
     const h0 = Math.hypot(V[2], 0.01), wide = Math.max(-80, Math.min(80, head)) * D; V[0] = Math.sin(wide) * h0 * 1.6; V[2] = -Math.max(0.25 * h0, Math.cos(wide) * h0 * 1.6);
     if (person.real) { const sp = Math.max(2, 7.7 * (1 + g.gauss(0, person.speed))), el = g.gauss(-6, 20) * D; V[0] = Math.sin(wide) * Math.cos(el) * sp; V[2] = -Math.cos(wide) * Math.cos(el) * sp; V[1] = Math.sin(el) * sp; pitch = g.gauss(-7, person.pitch); }
-    const yaw = (sweep * 0.5 + aim * 24 + g.gauss(0, person.yaw)) * D;
+    const yaw = (sweep * 0.82 + aim * 24 + g.gauss(0, person.yaw)) * D;
     cur = { t: s.real + at / 1000, arr: s.real + (at + person.net + g.gauss(0, person.jitter)) / 1000, pre: s.real + (at - person.onset + person.net) / 1000, V, n: fromAngles(Math.max(-75, Math.min(75, pitch)) * D, yaw, -1), aim, side, sent: false, preSent: false };
   };
   while (s.time < seconds) {

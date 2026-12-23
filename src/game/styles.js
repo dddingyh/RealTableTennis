@@ -36,3 +36,19 @@ export const LEVELS = Object.freeze([
 ]);
 export const SHOT_CN = { loop: '弧圈', power: '冲板', drive: '攻球', block: '挡', push: '搓', short: '摆短', chop: '削', lob: '放高球', flick: '拧/挑', smash: '扣杀', sideloop: '侧拐弧圈', serve: '发球', flat: '平击' };
 export const SERVE_CN = { underShort: '下旋短球', sideUnder: '侧下旋', topLong: '急长上旋', sideTop: '侧上旋', noSpin: '不转' };
+
+/** The practice partner: steady rather than clever. */
+export const COACH = Object.freeze({ name: '陪练', face: 0.45, speed: 0.015, read: 0.01, react: 0.10, vmax: 5.5, racket: 14, temp: 0.02, pace: 1 });
+// Practice items. rally: the partner plays every ball back to the same place; otherwise single balls are fed. ball(k): [m/s, topspin rpm] of the fed ball at speed setting k 0..1.
+// home: distance of player / partner from the net. aim: topspin the stroke should have, for the hint.
+export const DRILLS = Object.freeze({
+  fhDrive: { name: '正手攻球', side: 'fh', rally: true, shot: 'drive', ball: (k) => [6 + 3.5 * k, 1200 + 900 * k], tip: '一直打你的正手位。节奏第一，先连续 20 板不失误，再加力。' },
+  bhDrive: { name: '反手攻球', side: 'bh', rally: true, shot: 'drive', ball: (k) => [6 + 3.5 * k, 1200 + 900 * k], tip: '一直打你的反手位。以小臂和手腕发力，动作小、还原快。' },
+  fhLoop: { name: '正手对拉', side: 'fh', rally: true, shot: 'loop', home: [2.35, 2.55], z: 1.12, clear: 0.12, ball: (k) => [7.5 + 3 * k, 2800 + 1200 * k], aim: 2000, tip: '双方退到中台拉弧圈。来球上旋强，拍面前倾，由下往前上方摩擦。' },
+  bhLoop: { name: '反手对拉', side: 'bh', rally: true, shot: 'loop', home: [2.05, 2.45], z: 1.1, clear: 0.12, ball: (k) => [7 + 3 * k, 2600 + 1200 * k], aim: 1800, tip: '反手位弧圈相持。拍面前倾，手腕带着往前上方摩擦。' },
+  both: { name: '左右摆速', side: 'both', rally: true, shot: 'drive', ball: (k) => [6 + 3 * k, 1300 + 900 * k], tip: '正手一板、反手一板交替。打完马上还原。' },
+  fhLift: { name: '正手拉下旋', side: 'fh', z: 1.08, ball: (k) => [4.8 + 1.4 * k, -1800 - 1500 * k], aim: 1500, clear: 0.05, tip: '来球是下旋，会往下掉。拍面比对拉时立一些，多往上摩擦。' },
+  bhLift: { name: '反手拉下旋', side: 'bh', z: 1.05, ball: (k) => [4.8 + 1.4 * k, -1800 - 1500 * k], aim: 1300, clear: 0.05, tip: '反手起下旋。重心放低，拍面立起，往上带。' },
+  push: { name: '对搓', side: null, rally: true, shot: 'push', z: 0.95, ball: (k) => [4.6 + 0.8 * k, -1500 - 900 * k], clear: 0.05, aim: -900, tip: '拍面后仰，向前下方切。陪练也搓回来。' },
+  smash: { name: '高球扣杀', side: 'fh', z: 0.95, ball: (k) => [5.6 + 1.2 * k, 300], high: true, clear: 0.3, tip: '等球到最高点附近，用力往前下方打。' },
+});

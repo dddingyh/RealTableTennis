@@ -45,7 +45,7 @@ const WHY = { early: '挥早了', late: '挥晚了', reach: '没够着', out: '�
 function feedback(m) {
   const whiff = m.timing === 'whiff'; $('card').className = m.timing;
   $('fb').textContent = whiff ? WHY[m.why] || '没打到' : CN[m.kind] || '击球';
-  $('sub').textContent = whiff ? (m.why === 'early' || m.why === 'late' ? `差了 ${Math.abs(Math.round(m.ms))} ms` : '') : `${Math.round(m.kmh)} km/h　${m.top >= 0 ? '上旋' : '下旋'} ${Math.abs(Math.round(m.top / 100) * 100)} 转/分${m.timing === 'perfect' ? '　时机正好' : m.timing === 'early' ? '　偏早' : m.timing === 'late' ? '　偏晚' : ''}`;
+  $('sub').textContent = whiff ? (m.why === 'early' || m.why === 'late' ? `差了 ${Math.abs(Math.round(m.ms))} ms` : '') : `${Math.round(m.kmh)} km/h　${m.top >= 0 ? '上旋' : '下旋'} ${Math.abs(Math.round(m.top / 100) * 100)} 转/分${Math.abs(m.side || 0) >= 700 ? `　侧旋 ${Math.round(Math.abs(m.side) / 100) * 100} 往${m.side > 0 ? '右' : '左'}拐` : ''}${m.timing === 'perfect' ? '　时机正好' : m.timing === 'early' ? '　偏早' : m.timing === 'late' ? '　偏晚' : ''}`;
   if (!whiff) { tock(m.kind === 'smash' ? 900 : 1200, 0.6); buzz(m.kind === 'smash' ? 45 : 22); }
 }
 

@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>乒乓实验室</title>
-<link rel="stylesheet" href="css/style.css?v=b6ec8312">
-<script type="importmap">{"imports":{"./src/audio/sfx.js":"./src/audio/sfx.js?v=b6ec8312","./src/config.js":"./src/config.js?v=b6ec8312","./src/controller/app.js":"./src/controller/app.js?v=b6ec8312","./src/controller/imu_sim.js":"./src/controller/imu_sim.js?v=b6ec8312","./src/controller/motion.js":"./src/controller/motion.js?v=b6ec8312","./src/game/ai.js":"./src/game/ai.js?v=b6ec8312","./src/game/rng.js":"./src/game/rng.js?v=b6ec8312","./src/game/sim.js":"./src/game/sim.js?v=b6ec8312","./src/game/styles.js":"./src/game/styles.js?v=b6ec8312","./src/input/desktop.js":"./src/input/desktop.js?v=b6ec8312","./src/main.js":"./src/main.js?v=b6ec8312","./src/net/client.js":"./src/net/client.js?v=b6ec8312","./src/net/host.js":"./src/net/host.js?v=b6ec8312","./src/net/protocol.js":"./src/net/protocol.js?v=b6ec8312","./src/net/transport.js":"./src/net/transport.js?v=b6ec8312","./src/physics/ball.js":"./src/physics/ball.js?v=b6ec8312","./src/physics/racket.js":"./src/physics/racket.js?v=b6ec8312","./src/physics/solve.js":"./src/physics/solve.js?v=b6ec8312","./src/physics/vec.js":"./src/physics/vec.js?v=b6ec8312","./src/ui/fx.js":"./src/ui/fx.js?v=b6ec8312","./src/view/art/arena.js":"./src/view/art/arena.js?v=b6ec8312","./src/view/art/film.js":"./src/view/art/film.js?v=b6ec8312","./src/view/art/human.js":"./src/view/art/human.js?v=b6ec8312","./src/view/art/index.js":"./src/view/art/index.js?v=b6ec8312","./src/view/art/kit.js":"./src/view/art/kit.js?v=b6ec8312","./src/view/art/places.js":"./src/view/art/places.js?v=b6ec8312","./src/view/art/stroke.js":"./src/view/art/stroke.js?v=b6ec8312","./src/view/scene.js":"./src/view/scene.js?v=b6ec8312","./vendor/three/extras.js":"./vendor/three/extras.js?v=b6ec8312","./vendor/three/three.module.min.js":"./vendor/three/three.module.min.js?v=b6ec8312"}}</script>
+<link rel="stylesheet" href="css/style.css?v=b6a80389">
+<script type="importmap">{"imports":{"./src/audio/sfx.js":"./src/audio/sfx.js?v=b6a80389","./src/config.js":"./src/config.js?v=b6a80389","./src/controller/app.js":"./src/controller/app.js?v=b6a80389","./src/controller/imu_sim.js":"./src/controller/imu_sim.js?v=b6a80389","./src/controller/motion.js":"./src/controller/motion.js?v=b6a80389","./src/game/ai.js":"./src/game/ai.js?v=b6a80389","./src/game/rng.js":"./src/game/rng.js?v=b6a80389","./src/game/sim.js":"./src/game/sim.js?v=b6a80389","./src/game/styles.js":"./src/game/styles.js?v=b6a80389","./src/input/desktop.js":"./src/input/desktop.js?v=b6a80389","./src/main.js":"./src/main.js?v=b6a80389","./src/net/client.js":"./src/net/client.js?v=b6a80389","./src/net/host.js":"./src/net/host.js?v=b6a80389","./src/net/protocol.js":"./src/net/protocol.js?v=b6a80389","./src/net/transport.js":"./src/net/transport.js?v=b6a80389","./src/physics/ball.js":"./src/physics/ball.js?v=b6a80389","./src/physics/racket.js":"./src/physics/racket.js?v=b6a80389","./src/physics/solve.js":"./src/physics/solve.js?v=b6a80389","./src/physics/vec.js":"./src/physics/vec.js?v=b6a80389","./src/ui/fx.js":"./src/ui/fx.js?v=b6a80389","./src/view/art/arena.js":"./src/view/art/arena.js?v=b6a80389","./src/view/art/film.js":"./src/view/art/film.js?v=b6a80389","./src/view/art/human.js":"./src/view/art/human.js?v=b6a80389","./src/view/art/index.js":"./src/view/art/index.js?v=b6a80389","./src/view/art/kit.js":"./src/view/art/kit.js?v=b6a80389","./src/view/art/places.js":"./src/view/art/places.js?v=b6a80389","./src/view/art/stroke.js":"./src/view/art/stroke.js?v=b6a80389","./src/view/scene.js":"./src/view/scene.js?v=b6a80389","./vendor/three/extras.js":"./vendor/three/extras.js?v=b6a80389","./vendor/three/three.module.min.js":"./vendor/three/three.module.min.js?v=b6a80389"}}</script>
 </head>
 <body>
 <div id="stage">
@@ -19,7 +19,7 @@
 </div>
 <aside id="side">
   <section>
-    <div class="seg" id="mode"><button data-v="match">对打</button><button data-v="feed">发球机</button><button data-v="demo">看 AI 对打</button></div>
+    <div class="seg" id="mode"><button data-v="match">对打</button><button data-v="feed">练习</button><button data-v="demo">看 AI 对打</button></div>
   </section>
   <section>
     <h2>画风</h2>
@@ -32,9 +32,12 @@
   </section>
   <section id="brain"><h2>对手在想什么</h2><p id="why"></p><ol id="ideas"></ol></section>
   <section id="feedbox" hidden>
-    <h2>来球</h2>
-    <div class="seg" id="spin"><button data-v="mix">混合</button><button data-v="top">上旋</button><button data-v="back">下旋</button><button data-v="flat">不转</button></div>
+    <h2>练什么</h2>
+    <div id="drills"></div>
+    <p id="tip"></p>
+    <div class="seg" id="spin"><button data-v="mix">混合</button><button data-v="top">上旋</button><button data-v="back">下旋</button><button data-v="side">侧旋</button><button data-v="flat">不转</button></div>
     <label class="f"><span>球速</span><input type="range" id="fspeed" min="0" max="1" step="0.05"><output id="fspeed-o"></output></label>
+    <label class="f" id="spread-f"><span>落点变化</span><input type="range" id="spread" min="0" max="1" step="0.1"><output id="spread-o"></output></label>
   </section>
   <section>
     <h2>手感</h2>
@@ -54,6 +57,6 @@
   <div id="i-qrbox"><canvas id="i-qr"></canvas><div><p id="i-st">正在准备二维码…</p><p id="i-code"></p></div></div>
   <div class="go"><button id="i-mouse" class="btn ghost">不用手机，先用鼠标打</button><button id="i-demo" class="btn ghost">看 AI 对打</button></div>
 </div></div>
-<script type="module" src="src/main.js?v=b6ec8312"></script>
+<script type="module" src="src/main.js?v=b6a80389"></script>
 </body>
 </html>

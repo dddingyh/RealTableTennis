@@ -99,6 +99,25 @@ function explain(p, mem) {
   return a.join('，') || '常规相持';
 }
 
+/** The practice partner: plays whatever comes back to the wanted spot with the wanted stroke, same physics, no tricks. */
+export function* partner(sim, i, t) {
+  const me = sim.P[i], lv = me.level, dirZ = i === 0 ? -1 : 1, rb = RUBBER.inverted, rank = { fall: 0, peak: 0.02, deep: 0.1, rise: 0.12 }, loop = t.shot === 'loop';
+  const wanted = { ...SHOTS[t.shot], z: t.z, sp: { loop: 8.4 + 3 * t.k, drive: 7 + 3.4 * t.k, push: 4.8 + 0.7 * t.k }[t.shot], top: { loop: 3000 + 1300 * t.k, drive: 1300 + 900 * t.k, push: -1700 - 700 * t.k }[t.shot] };
+  const plans = [[t.shot, wanted], [loop ? 'loop' : 'drive', { ...SHOTS.drive, z: t.z, sp: 7.2, top: loop ? 2400 : 1400 }], ['block', { ...SHOTS.block, z: 1 }], ['push', { ...SHOTS.push, z: 1 }], ['lob', { ...SHOTS.lob, needs: null }]];
+  for (const [kind, S] of plans) {
+    let best = null;
+    for (const c of contactOptions(sim.plan)) {
+      const d = Math.abs(c.p[2]) - TABLE.halfLength; if (kind === 'push' && spinParts(c.v, c.w).top > 700) continue; yield;
+      for (const side of ['fh', 'bh']) {
+        const stand = sim.standFor(i, c.p, side), need = Math.hypot(stand[0] - me.x, stand[1] - me.z), late = need - sim.canCover(lv.vmax, Math.max(0, c.t - sim.time - lv.react)) - sim.K.REACH; if (late > 0.12) continue;
+        const r = tryShot(c, rb, S, t.x, dirZ, 1, lv, side, sim.K, 0, me); if (!r || r.pIn < 0.8) continue;
+        const cost = (rank[c.name] || 0) + need * 0.25 - r.pIn * 0.5 + Math.abs(r.tx - r.L.x) + (loop ? Math.abs(d - 0.9) * 0.1 : 0); if (!best || cost < best.cost) best = { cost, name: kind, kind, side, zone: 'mid', c, r, press: 0, val: 0, stand, stretch: 0, thoughts: [], reason: '' };
+      }
+    }
+    if (best) return best;
+  }
+  return emergency(sim, i);
+}
 /** Launch + racket movement + success chance for one idea. */
 const phi = (x) => { const t = 1 / (1 + 0.2316419 * Math.abs(x)), q = 0.3989423 * Math.exp(-x * x / 2) * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return x > 0 ? 1 - q : q; };
 function tryShot(c, rb, S, tx, dirZ, pace, lv, side, K, stretch, me, pHint = null) {

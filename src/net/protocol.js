@@ -47,7 +47,7 @@ export function sanitize(m) {
     case 'welcome': return { t: 'welcome', v: num(m.v, 1), player: num(m.player, 0) };
     case 'state': return { t: 'state', phase: str(m.phase), youServe: !!m.youServe, you: num(m.you), ai: num(m.ai), paused: !!m.paused };
     case 'fb':          // host -> phone after every stroke; the phone also plays the sound of the hit
-      return { t: 'fb', timing: TIMINGS.includes(m.timing) ? m.timing : '', ms: clamp(num(m.ms), -2000, 2000), kind: str(m.kind), kmh: clamp(num(m.kmh), 0, 300), top: clamp(num(m.top), -20000, 20000), why: str(m.why) };
+      return { t: 'fb', timing: TIMINGS.includes(m.timing) ? m.timing : '', ms: clamp(num(m.ms), -2000, 2000), kind: str(m.kind), kmh: clamp(num(m.kmh), 0, 300), top: clamp(num(m.top), -20000, 20000), side: clamp(num(m.side), -20000, 20000), why: str(m.why) };
     case 'res': return { t: 'res', won: !!m.won };
     default: return null;
   }
