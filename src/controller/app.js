@@ -51,7 +51,7 @@ function feedback(m) {
 
 // ---- sensors
 function feed(s) {
-  S.samples++;
+  S.samples++; motion.serve = S.phase === 'serve' && S.youServe;
   for (const e of motion.push(s)) {
     if (e.type === 'toss') { if (S.phase === 'serve' && S.youServe) send({ t: 'toss', ts: e.ts + S.off }); }
     else if (e.type === 'pre') send({ t: 'swingpre', ts: e.ts + S.off });

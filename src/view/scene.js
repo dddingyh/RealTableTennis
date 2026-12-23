@@ -15,7 +15,7 @@ export class View {
     this.cam = new THREE.PerspectiveCamera(40, 1, 0.05, 40); this.camPos = [0, 1.98, 4.25];
     s.add(new THREE.HemisphereLight(0xdfe9ff, 0x5a2b25, 1.15)); const k = new THREE.DirectionalLight(0xfff3df, 2.3); k.position.set(1.6, 6, 1.8); k.castShadow = true; k.shadow.mapSize.set(2048, 2048); Object.assign(k.shadow.camera, { left: -3.6, right: 3.6, top: 4.5, bottom: -4.5, near: 1, far: 11 }); k.shadow.radius = 4; s.add(k);
     this.room(); this.table();
-    this.ball = this.makeBall(); s.add(this.ball); this.rackets = [this.makeRacket(), this.makeRacket()]; s.add(...this.rackets); this.rs = [0, 1].map(() => ({ p: null, v: [0, 0, 0], q: new THREE.Quaternion() })); this.kick = 0; this.sparks = [];
+    this.ball = this.makeBall(); s.add(this.ball); this.rackets = [this.makeRacket(true), this.makeRacket()]; s.add(...this.rackets); this.rs = [0, 1].map(() => ({ p: null, v: [0, 0, 0], q: new THREE.Quaternion() })); this.kick = 0; this.sparks = [];
     this.body = this.makeBody(); s.add(this.body); this.trail = this.makeTrail(); s.add(this.trail.mesh);
     this.marks = []; this.cue = this.makeCue(); s.add(this.cue.g); this.show = { cue: true, trail: true }; this.pose = null; this.resize();
   }
@@ -42,11 +42,11 @@ export class View {
     const c = document.createElement('canvas'); c.width = 128; c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#fbf8ee'; x.fillRect(0, 0, 128, 64); x.fillStyle = '#f08a2c'; x.fillRect(0, 0, 30, 64); x.fillRect(64, 0, 30, 64);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.SphereGeometry(BALL.radius * 1.3, 24, 16), new THREE.MeshStandardMaterial({ map: t, roughness: 0.45, emissive: 0x8a8272, emissiveIntensity: 0.35 })); m.castShadow = true; m.visible = false; return m;
   }
-  makeRacket() {
+  makeRacket(own = false) {
     const g = new THREE.Group(), sh = new THREE.Shape(); sh.absellipse(0, 0.155, 0.076, 0.082, 0, Math.PI * 2); const ex = (d) => new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: false, curveSegments: 40 });
     const wood = this.mat(0xc99a62, 0.6), core = new THREE.Mesh(ex(0.006), wood); core.position.z = -0.003; const red = new THREE.Mesh(ex(0.004), this.mat(0xcf2f28, 0.55)); red.position.z = 0.003; const blk = new THREE.Mesh(ex(0.004), this.mat(0x15171b, 0.5)); blk.position.z = -0.007;
     const h = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.105, 0.022), wood); h.position.y = 0.028; const nk = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.015, 0.03, 20), wood); nk.scale.z = 0.35; nk.position.y = 0.083; const hand = new THREE.Mesh(new THREE.SphereGeometry(0.043, 18, 14), this.mat(0xe0ad86, 0.8)); hand.scale.set(0.95, 1.1, 0.95); hand.position.y = 0.015;
-    for (const m of [core, red, blk, h, nk, hand]) { m.castShadow = true; g.add(m); } g.visible = false; return g;
+    for (const m of own ? [core, red, blk, h, nk] : [core, red, blk, h, nk, hand]) { m.castShadow = true; g.add(m); } g.visible = false; return g;
   }
   makeBody() {
     const g = new THREE.Group(), shirt = this.shirt = this.mat(0xd9483b, 0.8), dark = this.mat(0x1d2733, 0.8), skin = this.mat(0xe0ad86, 0.8), cap = (r, l, m) => { const x = new THREE.Mesh(new THREE.CapsuleGeometry(r, l, 8, 18), m); x.castShadow = true; return x; };
@@ -84,6 +84,12 @@ export class View {
     if (u > 0.3) return { p: lerp3(ready.p, add(g.p, off), clamp(1 - (u - 0.3) / 0.35, 0, 1)), n: ready.n, side: g.side, fast: 0.25 };
     const k = p.human ? 0 : clamp(1 - u / 0.14, 0, 1); return { p: add(g.p, mul(off, 1 - k * k)), n: unit(lerp3(ready.n, g.n, clamp(1 - u / 0.2, 0, 1))), side: g.side, fast: 0.6 };
   }
+  /** Put the racket so that it turns about the HAND on the handle, not about the middle of the blade. The hand only drifts slowly to where the blade covers the target; at the hit it goes there at once. */
+  pivot(s, R, g, own, dt) {
+    const grip = new THREE.Vector3(0, 0.03, 0).applyQuaternion(s.q), arm = new THREE.Vector3(0, 0.125, 0).applyQuaternion(s.q);      // hand -> middle of the blade
+    if (!s.arm || !own) s.arm = arm.clone(); else s.arm.lerp(arm, 1 - Math.exp(-dt * (g.fast >= 1 ? 70 : 0.9)));
+    R.position.set(s.p[0] - s.arm.x - grip.x, s.p[1] - s.arm.y - grip.y, s.p[2] - s.arm.z - grip.z);
+  }
   spring(s, g, dt) {
     const T = g.fast >= 1 ? 0.028 : g.track ?? (g.fast ? 0.07 : 0.24), w = 2 / T, d = sub(s.p, g.p), e = Math.exp(-w * dt);
     for (let c = 0; c < 3; c++) { const k = (s.v[c] + w * d[c]) * dt; s.v[c] = (s.v[c] - w * k) * e; s.p[c] = g.p[c] + (d[c] + k) * e; }
@@ -98,7 +104,7 @@ export class View {
         this.spring(s, g, dt);
       } else s.p = lerp3(s.p, g.p, 1 - Math.exp(-dt * (g.fast >= 1 ? 90 : 10 + 45 * (g.fast ?? 0.1))));
       const q = live ? new THREE.Quaternion(...this.pose.q) : this.basis(g.n, g.side, sim.right(i)); s.q.slerp(q, live ? 1 - Math.exp(-dt * 60) : 1 - Math.exp(-dt * (g.fast >= 1 ? 80 : 16)));
-      R.visible = true; R.quaternion.copy(s.q); const c = new THREE.Vector3(0, 0.155, 0).applyQuaternion(s.q); R.position.set(s.p[0] - c.x, s.p[1] - c.y, s.p[2] - c.z);
+      R.visible = true; R.quaternion.copy(s.q); this.pivot(s, R, g, i === 0 && sim.P[0].human, dt);
     }
     const o = sim.P[1], B = this.body, h = this.rackets[1].position; B.position.set(o.x, -0.06, o.z - 0.05); B.rotation.set(0.12, (h.x - o.x) * 0.5, 0); const stepA = Math.sin(sim.time * 11) * clamp(Math.abs(o.vx) / 3, 0, 1) * 0.35; B.legs[0].rotation.set(stepA, 0, -0.16); B.legs[1].rotation.set(-stepA, 0, 0.16);
     const r = sim.right(1), sh = [o.x + r * 0.2, 1.3, o.z + 0.02], el = this.elbow(sh, [h.x, h.y, h.z], 0.3, 0.32, [r * 0.8, -1, -0.3]); this.limbTo(this.arm[0], sh, el); this.limbTo(this.arm[1], el, [h.x, h.y, h.z]);
