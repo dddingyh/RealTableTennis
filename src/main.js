@@ -8,7 +8,7 @@ import { createRemoteHost, drawQR } from './net/host.js';
 
 const $ = (id) => document.getElementById(id), qs = new URLSearchParams(location.search), KEY = 'realtabletennis.lab.v1';
 const PRESET = { easy: [0.97, 0.6], std: [0.94, 0.68], adv: [0.86, 0.85], raw: [0, 0.7] };
-let cfg = { mode: 'match', style: 'looper', level: 1, assist: 0.94, ts: 0.68, spin: 'mix', fspeed: 0.4, drill: 'fhDrive', spread: 0.3, cue: true, art: 'real', bias: DEFAULTS.BIAS0 }; try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { /* */ }
+let cfg = { mode: 'match', style: 'looper', level: 1, assist: 0.94, ts: 0.68, spin: 'mix', fspeed: 0.4, drill: 'fhDrive', spread: 0.3, sway: 1, cue: true, art: 'real', bias: DEFAULTS.BIAS0 }; try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { /* */ }
 if (!STYLES[cfg.style]) cfg.style = 'looper';
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) { /* */ } };
 { const a = qs.get('art'); if (['real', 'anime', 'lab'].includes(a)) cfg.art = a; } if (!['real', 'anime', 'lab'].includes(cfg.art)) cfg.art = 'real';
@@ -37,6 +37,7 @@ function slider(id, k, fmt, fn) { const i = $(id), o = $(id + '-o'); const p = (
 slider('level', 'level', (v) => LEVELS[v].name, () => { sim.P[1].level = LEVELS[cfg.level]; paintScore(); });
 slider('fspeed', 'fspeed', (v) => Math.round(v * 100) + '%', () => { sim.feedCfg.speed = cfg.fspeed; });
 slider('spread', 'spread', (v) => (v < 0.05 ? '固定' : Math.round(v * 100) + '%'), () => { sim.feedCfg.spread = cfg.spread; });
+slider('sway', 'sway', (v) => ['关', '轻', '标准', '强'][Math.round(v * 2)], () => { view.show.sway = cfg.sway; }); view.show.sway = cfg.sway;
 const tune = () => { sim.K.ASSIST = cfg.assist; sim.K.timeScale = cfg.ts; paintPreset(); };
 const pA = slider('assist', 'assist', (v) => Math.round(v * 100) + '%', tune), pT = slider('ts', 'ts', (v) => Math.round(v * 100) + '%', tune);
 function paintPreset() { for (const b of $('preset').children) { const [a, t] = PRESET[b.dataset.v]; b.classList.toggle('on', Math.abs(a - cfg.assist) < 0.03 && Math.abs(t - cfg.ts) < 0.01); } }

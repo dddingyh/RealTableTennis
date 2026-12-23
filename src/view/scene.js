@@ -3,6 +3,7 @@ import * as THREE from '../../vendor/three/three.module.min.js';
 import { TABLE, BALL } from '../config.js';
 import { unit, cross, dot, sub, mul, add, lerp3, clamp } from '../physics/vec.js';
 import { spinParts } from '../physics/solve.js';
+import { CameraRig } from './camera.js';
 import { createArt, ART_CAMERA } from './art/index.js';
 
 const V3 = (a) => new THREE.Vector3(a[0], a[1], a[2]);
@@ -14,8 +15,8 @@ export class View {
   constructor(canvas, art = 'real', opponent = 'looper', onLoad = () => {}) {
     this.onLoad = onLoad;
     const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: true }); r.setPixelRatio(Math.min(2, devicePixelRatio)); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.cam = new THREE.PerspectiveCamera(40, 1, 0.05, 40); this.camPos = [0, 1.98, 4.25]; this.show = { cue: true, trail: true }; this.pose = null; this.opponent = opponent; this.color = 0xd9483b;
-    this.rs = [0, 1].map(() => ({ p: null, v: [0, 0, 0], q: new THREE.Quaternion() })); this.kick = 0; this.sparks = []; this.marks = [];
+    this.cam = new THREE.PerspectiveCamera(40, 1, 0.05, 40); this.camPos = [0, 1.98, 4.25]; this.show = { cue: true, trail: true, sway: 1 }; this.pose = null; this.opponent = opponent; this.color = 0xd9483b;
+    this.rs = [0, 1].map(() => ({ p: null, v: [0, 0, 0], q: new THREE.Quaternion() })); this.rig = new CameraRig(); this.sparks = []; this.marks = [];
     this.build('lab'); this.setArt(art);
   }
   /** Switch the look at any time during play. Finished looks load first; play goes on in the old picture meanwhile. */
@@ -79,7 +80,7 @@ export class View {
   project(p) { const v = V3(p).project(this.cam); return [(v.x + 1) / 2, (1 - v.y) / 2]; }
   /** Hit feedback: a flash at the ball and a short push of the camera, by the strength of the hit (0..1). */
   impact(pos, k) {
-    const m = new THREE.Mesh(new THREE.RingGeometry(0.03, 0.042, 36), new THREE.MeshBasicMaterial({ color: k > 0.6 ? 0xffd35c : 0xffffff, transparent: true, depthTest: false })); m.position.set(...pos); this.scene.add(m); this.sparks.push({ m, t: 0, k }); this.kick = Math.max(this.kick, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : k);
+    const m = new THREE.Mesh(new THREE.RingGeometry(0.03, 0.042, 36), new THREE.MeshBasicMaterial({ color: k > 0.6 ? 0xffd35c : 0xffffff, transparent: true, depthTest: false })); m.position.set(...pos); this.scene.add(m); this.sparks.push({ m, t: 0, k });
   }
   setOpponent(color, key) { this.color = color; if (this.shirt) this.shirt.color.set(color); if (key && key !== this.opponent) { this.opponent = key; if (this.art) this.art.setOpponent(key); } }
   resize() { const c = this.r.domElement, w = c.clientWidth || 1, h = c.clientHeight || 1; this.r.setSize(w, h, false); this.cam.aspect = w / h; if (this.art) this.art.film.size(w, h); const f = this.art ? ART_CAMERA.fov : 33; this.cam.fov = clamp(f * Math.max(1, 1.2 / (w / h)), f, 72); this.cam.updateProjectionMatrix(); }
@@ -144,7 +145,7 @@ export class View {
     this.marks = this.marks.filter((m) => { m.t += dt; m.m.scale.setScalar(1 + m.t * 1.6); m.m.material.opacity = Math.max(0, 0.95 - m.t * 1.1); if (m.t < 0.9) return true; this.scene.remove(m.m); m.m.geometry.dispose(); m.m.material.dispose(); return false; });
     this.sparks = this.sparks.filter((f) => { f.t += dt; f.m.quaternion.copy(this.cam.quaternion); f.m.scale.setScalar(1 + f.t * (8 + 22 * f.k)); f.m.material.opacity = Math.max(0, (0.5 + 0.5 * f.k) * (1 - f.t * 5)); if (f.t < 0.2) return true; this.scene.remove(f.m); f.m.geometry.dispose(); f.m.material.dispose(); return false; });
     const pl = sim.plan, q = this.cue, on = this.show.cue && pl && !pl.out && pl.to === 0 && sim.P[0].human && !sim.human.pending && sim.phase === 'rally' && sim.time < pl.tIdeal + 0.12; q.g.visible = !!on; if (on) { const u = Math.max(0, pl.tIdeal - sim.time); q.g.position.set(...pl.ideal.p); q.g.quaternion.copy(this.cam.quaternion); q.b.scale.setScalar(0.06 + u * 0.55); q.b.material.opacity = clamp(1.3 - u * 1.6, 0.12, 0.95); q.a.material.color.set(u < 0.03 ? 0x8dff9a : 0xffd35c); }
-    const me = sim.P[0]; this.camX = (this.camX || 0) + ((sim.P[0].human ? me.x * 0.35 : 0) - (this.camX || 0)) * (1 - Math.exp(-dt * 4)); this.camB = (this.camB || 0) + ((me.human ? clamp(me.z - 1.85, 0, 2) : 0) - (this.camB || 0)) * (1 - Math.exp(-dt * 3.2)); this.kick *= Math.exp(-dt * 9); this.cam.position.set(this.camPos[0] + this.camX, this.camPos[1] + this.kick * 0.012 + this.camB * 0.10, this.camPos[2] - this.kick * 0.07 + this.camB * 0.85); this.cam.lookAt(this.camX * 0.6, this.art ? ART_CAMERA.look : 1.0, 0);
+    const c = this.rig.update(sim, sim.paused ? 0 : dt, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : this.show.sway, { p: this.camPos, look: this.art ? ART_CAMERA.look : 1.0 }); this.cam.position.set(...c.p); this.cam.up.set(Math.sin(c.roll), Math.cos(c.roll), 0); this.cam.lookAt(...c.at);
     if (this.art) this.art.film.render(this.scene, this.cam, dt); else this.r.render(this.scene, this.cam);
   }
 }
