@@ -62,8 +62,8 @@ export function solveLaunch(p, tx, tz, speed, topRpm, sideRpm, dirZ, { minClear 
 }
 
 /** Legal serve: first bounce on the server's side, second at depth |z| = depth on the other side. */
-export function solveServe(p, tx, depth, topRpm, sideRpm, dirZ, pace = 0.5) {
-  let best = null; const yaw0 = headingX([tx - p[0], 0, depth * dirZ - p[2]], dirZ);
+export function solveServe(p, tx, depth, topRpm, sideRpm, dirZ, pace = 0.5) {                 // pace 0 = soft and short .. 1 = as hard as a serve can legally be
+  let best = null; const want = 3.6 + 7.4 * pace; const yaw0 = headingX([tx - p[0], 0, depth * dirZ - p[2]], dirZ);
   const evalAt = (sp, el, yaw) => {
     const v = fromAngles(el, yaw, dirZ).map((c) => c * sp), w = spinVec(topRpm, sideRpm, yaw, dirZ), a = arc(p, v, w);
     const z1 = -a.z * dirZ;                                                          // distance of the first bounce from the net, own side
@@ -72,9 +72,9 @@ export function solveServe(p, tx, depth, topRpm, sideRpm, dirZ, pace = 0.5) {
     const b = arc(s.p, s.v, s.w); if (b.clear < 0.012 || b.z * dirZ < 0.05) return null;
     return { v, w, z1, x: b.x, z: b.z, clear: b.clear, t: a.t + b.t, speed: sp, el, yaw };
   };
-  const cost = (r) => 4 * Math.abs(r.z * dirZ - depth) + 1.5 * Math.max(0, r.clear - 0.08) - 0.10 * r.speed * pace + 0.05 * r.speed * (1 - pace) + 2 * Math.abs(r.x - tx);
+  const cost = (r) => 4 * Math.abs(r.z * dirZ - depth) + 1.5 * Math.max(0, r.clear - 0.08) + 0.30 * Math.abs(r.speed - want) + 2 * Math.abs(r.x - tx);
   const tryIt = (sp, el, yaw) => { const r = evalAt(sp, el, yaw); if (r) { r.cost = cost(r); if (!best || r.cost < best.cost) best = r; } };
-  for (let sp = 2.4; sp <= 9.5; sp += 0.35) for (let el = -36; el <= 18; el += 4) tryIt(sp, el * D, yaw0);
+  for (let sp = 2.4; sp <= 12; sp += 0.4) for (let el = -36; el <= 18; el += 4) tryIt(sp, el * D, yaw0);
   for (let it = 0, ds = 0.25, de = 2.5 * D; best && it < 5; it++, ds *= 0.6, de *= 0.6) {
     const b = best, yaw = b.yaw + clamp((tx - b.x) / Math.abs(b.z - p[2]), -0.2, 0.2);
     for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) tryIt(b.speed + i * ds, b.el + j * de, yaw);

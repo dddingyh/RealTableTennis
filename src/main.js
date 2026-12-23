@@ -51,9 +51,9 @@ function onEvents() {
     if (e.type === 'hit') {
       sfx.racket(e.speed); { const k = Math.max(0, Math.min(1, (e.speed - 8) / 8)), q = view.project(e.pos); view.impact(e.pos, k); fx.hit(q[0], q[1], k); } if (Math.abs(e.top) > 2800) sfx.brush(); const me = e.by === 0 && sim.P[0].human;
       if (me) {
-        $('incoming').className = ''; const err = e.errPitch, head = `<b>${SHOT_CN[e.kind] || '击球'}</b>　${Math.round(e.speed * 3.6)} km/h<br><span class="${cls(e.top)}">${spinText(e.top)}</span>`;
+        $('incoming').className = ''; const err = e.errPitch, head = `<b>${e.kind === 'serve' && e.label ? '发球 · ' + e.label : SHOT_CN[e.kind] || '击球'}</b>　${Math.round(e.speed * 3.6)} km/h<br><span class="${cls(e.top)}">${spinText(e.top)}</span>`;
         $('shot').innerHTML = head + (e.kind === 'serve' ? '' : `<br>时机 ${Math.abs(e.timingMs) < 1 ? '正好' : (e.timingMs < 0 ? '早 ' : '晚 ') + Math.abs(Math.round(e.timingMs)) + ' ms'}` + (e.live && phoneLive() ? `<br>拍面${err > 0 ? '偏后仰' : '偏前倾'} ${Math.abs(err).toFixed(0)}°，辅助修正 ${Math.abs(e.assist).toFixed(0)}°` : ''));
-        if (e.kind !== 'serve') { if (e.crisp) pop('正好！', '发力加成', 450);  }
+        if (e.kind === 'serve') pop(e.label || '', `${Math.round(e.speed * 3.6)} km/h${e.clean ? '　击球干净' : ''}`, 700); else { if (e.crisp) pop('正好！', '发力加成', 450);  }
         if (host) host.send({ t: 'fb', timing: e.timing, ms: e.timingMs || 0, kind: e.kind, kmh: e.speed * 3.6, top: e.top });
       } else if (e.by === 1 && sim.P[0].human) { const i = $('incoming'); i.className = 'on ' + cls(e.top); i.textContent = `来球：${SHOT_CN[e.kind] || ''}　${spinText(e.top)}${Math.abs(e.side_) > 900 ? '　带侧旋' : ''}${sim.plan && sim.plan.side && !sim.plan.out ? (sim.plan.side === 'fh' ? '　→ 正手' : '　→ 反手') : ''}`; if (e.label) $('why').textContent = e.label; }
     } else if (e.type === 'bounce') { if (e.type && e.pos) { if (e.side !== undefined) { sfx.table(4); view.mark(e.pos, sim.lastShot ? sim.lastShot.top : 0); } else if (!e.dead) sfx.floor(); } }

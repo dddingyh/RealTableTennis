@@ -18,4 +18,5 @@ for (const seed of [3, 4, 5]) {
   }
 }
 ok(tot.balls > 150 && tot.air > 15 && tot.back === 0, `同一个球中途往回跳：${tot.back}/${tot.balls}（其中夹杂 ${tot.air} 次多余挥动，并不断翻转正反手）`); ok(step < 0.14, `每帧最大位移 ${(step * 100).toFixed(1)} cm，没有瞬移`); ok(tot.rec > 5 && tot.recOk >= tot.rec * 0.8, `边路击球 0.5 秒后已往中间回位：${tot.recOk}/${tot.rec}`);
+{ let worst = 0; for (const hz of [60, 120, 144]) { const s = new Sim({ mode: 'feed', seed: 3 }), v = Object.create(View.prototype); let last = null, lv = 0; for (let i = 0; i < hz * 6; i++) { s.step(1 / hz); const q = v.between(s), b = q.ball; if (b && s.phase === 'rally' && Math.abs(b.v[2]) > 4) { if (last !== null && Math.abs(b.v[2] / lv - 1) < 0.04) { const k = (b.p[2] - last) / b.v[2] * hz / s.K.timeScale; if (k > 0.3 && k < 2) worst = Math.max(worst, Math.abs(k - 1)); } last = b.p[2]; lv = b.v[2]; } else last = null; } } ok(worst < 0.09, `画面节拍均匀：60 / 120 / 144 Hz 下每帧位移偏差最多 ${(worst * 100).toFixed(0)}%（以前 120 Hz 是 56%）`); }
 console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);

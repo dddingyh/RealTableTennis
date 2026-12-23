@@ -98,7 +98,8 @@ export class View {
     let g = null; const pl = sim.plan;
     if (p.idea && p.idea.r) g = { t: p.idea.c.t, p: p.idea.c.p, n: p.idea.r.inv.n, V: p.idea.r.inv.V, side: p.idea.side }; else if (p.human && pl && !pl.out && pl.to === i) g = { t: pl.tIdeal, p: pl.ideal.p, n: ready.n, V: [0, 1.2, -2.6], side: pl.side };
     if (!g) return miss < 0.3 && this.rs[i].p ? { ...ready, p: this.rs[i].p.slice() } : ready;
-    if (p.human) { const u = g.t - t, air = miss < 0.24 ? Math.sin(miss / 0.24 * Math.PI) : 0; return { p: add(g.p, [0, -0.05 + 0.05 * air, clamp(0.05 + u * 0.5, 0.1, 0.24) - 0.1 * air]), n: ready.n, side: g.side, track: clamp(u * 0.42, 0.055, 0.2) }; } const u = g.t - t, vm = Math.hypot(...g.V) || 1, off = mul(g.V, -Math.min(0.34, 0.08 * vm) / vm);
+    if (p.human) { const u = g.t - t, air = miss < 0.24 ? Math.sin(miss / 0.24 * Math.PI) : 0; const far = 1.12, gx = clamp(g.p[0], p.x - far, p.x + far), gz = clamp(g.p[2], p.z - 1.25, p.z + 0.5);           // the racket goes only where this body can put it: a wide ball needs running first
+      return { p: add([gx, g.p[1], gz], [0, -0.05 + 0.05 * air, clamp(0.05 + u * 0.5, 0.1, 0.24) - 0.1 * air]), n: ready.n, side: g.side, track: clamp(u * 0.5, 0.07, 0.26) }; } const u = g.t - t, vm = Math.hypot(...g.V) || 1, off = mul(g.V, -Math.min(0.34, 0.08 * vm) / vm);
     if (u > 0.3) return { p: lerp3(ready.p, add(g.p, off), clamp(1 - (u - 0.3) / 0.35, 0, 1)), n: ready.n, side: g.side, fast: 0.25 };
     const k = p.human ? 0 : clamp(1 - u / 0.14, 0, 1); return { p: add(g.p, mul(off, 1 - k * k)), n: unit(lerp3(ready.n, g.n, clamp(1 - u / 0.2, 0, 1))), side: g.side, fast: 0.6 };
   }
@@ -109,18 +110,24 @@ export class View {
     R.position.set(s.p[0] - s.arm.x - grip.x, s.p[1] - s.arm.y - grip.y, s.p[2] - s.arm.z - grip.z);
   }
   spring(s, g, dt) {
-    const T = g.fast >= 1 ? 0.028 : g.track ?? (g.fast ? 0.07 : 0.24), w = 2 / T, d = sub(s.p, g.p), e = Math.exp(-w * dt);
+    const T = g.fast >= 1 ? 0.028 : g.track ?? (g.fast ? 0.07 : 0.24), w = 2 / T; let d = sub(s.p, g.p); const m = Math.hypot(...d), cap = 5.2 * T; if (g.track && m > cap) { d = mul(d, cap / m); g = { ...g, p: sub(s.p, d) }; } const e = Math.exp(-w * dt);
     for (let c = 0; c < 3; c++) { const k = (s.v[c] + w * d[c]) * dt; s.v[c] = (s.v[c] - w * k) * e; s.p[c] = g.p[c] + (d[c] + k) * e; }
   }
   limbTo(m, a, b) { const d = sub(b, a), l = Math.hypot(...d) || 1e-3; m.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); m.scale.y = l; m.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), V3(mul(d, 1 / l))); }
   elbow(a, b, l1, l2, out) { const d = sub(b, a), l = Math.min(Math.hypot(...d), l1 + l2 - 0.005) || 0.01, u = unit(d), h = Math.sqrt(Math.max(0, l1 * l1 - ((l1 * l1 - l2 * l2 + l * l) / (2 * l)) ** 2)), o = unit(sub(out, mul(u, dot(out, u)))); return add(add(a, mul(u, (l1 * l1 - l2 * l2 + l * l) / (2 * l))), mul(o, h)); }
 
+  /** The physics runs in fixed steps, the screen does not: show the exact moment between two steps, or the ball seems to speed up and slow down. */
+  between(sim) {
+    const a = sim.paused ? 0 : sim.acc || 0; if (!(a > 0)) return sim; const v = this.now && this.nowOf === sim ? this.now : (this.nowOf = sim, this.now = Object.create(sim)); v.time = sim.time + a;
+    v.ball = sim.ball && sim.phase !== 'serve' ? { p: add(sim.ball.p, mul(sim.ball.v, a)), v: sim.ball.v, w: sim.ball.w } : sim.ball; v.P = sim.P.map((p) => { const q = Object.create(p); q.x = p.x + p.vx * a; q.z = p.z + p.vz * a; return q; }); return v;
+  }
   dummy(sim) {                                                         // the plain figure of the lab look
     const o = sim.P[1], B = this.body, h = this.rackets[1].position; B.position.set(o.x, -0.06, o.z - 0.05); B.rotation.set(0.12, (h.x - o.x) * 0.5, 0); const stepA = Math.sin(sim.time * 11) * clamp(Math.abs(o.vx) / 3, 0, 1) * 0.35; B.legs[0].rotation.set(stepA, 0, -0.16); B.legs[1].rotation.set(-stepA, 0, 0.16);
     const r = sim.right(1), sh = [o.x + r * 0.2, 1.3, o.z + 0.02], el = this.elbow(sh, [h.x, h.y, h.z], 0.3, 0.32, [r * 0.8, -1, -0.3]); this.limbTo(this.arm[0], sh, el); this.limbTo(this.arm[1], el, [h.x, h.y, h.z]);
     const s2 = [o.x - r * 0.2, 1.3, o.z + 0.02], h2 = [o.x - r * 0.3, 1.02, o.z + 0.3], e2 = this.elbow(s2, h2, 0.28, 0.27, [-r, -1, -0.2]); this.limbTo(this.off[0], s2, e2); this.limbTo(this.off[1], e2, h2);
   }
-  render(sim, dt) {
+  render(sim0, dt) {
+    const sim = this.between(sim0);
     for (const i of [0, 1]) {
       const g = this.racketGoal(sim, i), s = this.rs[i], R = this.rackets[i]; if (!s.p) s.p = g.p.slice(); const live = i === 0 && sim.P[0].human && this.pose && performance.now() - this.pose.at < 500;
       if (i === 0 && sim.P[0].human) {                                       // critically damped spring: continuous speed, no jumps; only the hit itself is quick

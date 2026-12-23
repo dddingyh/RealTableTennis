@@ -69,7 +69,7 @@ export function* decide(sim, i) {
           const tx = sim.right(1 - i) * tx0;                                    // zone on the opponent's side in world x
           const r = zone === 'mid' ? { ...base, tx } : tryShot(c, rb, S, tx, dirZ, pace, lv, side, K, stretch, me, base.pIn); if (!r) continue;
           const press = pressure(sim, i, r, c), spin = spinClass(r.out.top), weak = mem.rate(zone, spin) - 0.2;
-          let val = r.pIn * (0.35 + press * (0.5 + st.risk) * mem.gain) - (1 - r.pIn) * (1.35 - 0.5 * st.risk + 0.9 * (1 - Math.min(1, mem.gain)));
+          let val = r.pIn * (0.35 + press * (0.5 + st.risk) * mem.gain) - (1 - r.pIn) * (1.75 - 0.6 * st.risk + 0.9 * (1 - Math.min(1, mem.gain)));
           val += (st.like[kind] || 0) + (name === 'sideloop' ? st.like.sideloop || 0 : 0) + (st.contact[c.name] || 0) + weak * 0.55 * lv.pace;
           if (name === 'lob' && stretch < 0.35) val -= 0.2;                        // lobbing is for emergencies
           if (side === 'fh') val += st.fhPref * 0.3; val -= stretch * 0.12;
@@ -107,18 +107,20 @@ function tryShot(c, rb, S, tx, dirZ, pace, lv, side, K, stretch, me, pHint = nul
   const inv = inverseImpact(c, L.v, L.w, rb), speed = len(inv.V), vmax = lv.racket * (side === 'fh' ? 1 : 0.85) * (1 - 0.3 * Math.min(1, stretch));
   if (speed > vmax) { const k = vmax / speed; inv.V = inv.V.map((v) => v * k); }
   const o = impact(c, inv.n, inv.V, rb); if (!o) return null;
-  const sig = faceSigma(lv, speed / vmax, stretch, side) * D, right = unit(cross([0, 1, 0], inv.n));
+  const hd = hardness(c, stretch), sig = faceSigma(lv, speed / vmax, stretch, side) * D * hd, right = unit(cross([0, 1, 0], inv.n));
   // chance of landing it: how far one standard error of face angle, swing speed and spin reading moves the ball (over the net / past the end)
   const a = arc(c.p, o.v, o.w), z = a.z * dirZ; if (!landsIn(a, dirZ, 0.01)) return null;
   let vz = 1e-4, vc = 1e-5;
   for (const k of [0, 1, 2]) {
-    const n = k === 0 ? rotAxis(inv.n, right, sig) : inv.n, V = k === 1 ? inv.V.map((q) => q * (1 + lv.speed)) : inv.V, w = k === 2 ? c.w.map((q) => q * (1 + lv.read)) : c.w;
+    const n = k === 0 ? rotAxis(inv.n, right, sig) : inv.n, V = k === 1 ? inv.V.map((q) => q * (1 + lv.speed * hd)) : inv.V, w = k === 2 ? c.w.map((q) => q * (1 + lv.read * Math.sqrt(hd))) : c.w;
     const x = impact({ v: c.v, w }, n, V, rb); if (!x) return null; const b = arc(c.p, x.v, x.w); vz += (b.z * dirZ - z) ** 2; if (b.clear > -0.9) vc += (b.clear - a.clear) ** 2; else vc += 0.04;
   }
   const slat = sig * 0.9 * Math.abs(a.z - c.p[2]) * 1.0 + 0.01;
   const p = phi((TABLE.halfLength - z) / Math.sqrt(vz)) * phi(a.clear / Math.sqrt(vc)) * (phi((TABLE.halfWidth - a.x) / slat) - phi((-TABLE.halfWidth - a.x) / slat));
   return { L: { v: o.v, w: o.w, x: a.x, z: a.z, t: a.t, s: a.s }, inv, pIn: p, out: spinParts(o.v, o.w), speed: len(o.v), racket: speed, tx, rb };
 }
+/** An easy ball is played almost safely, a heavy, fast or far one is where the errors come from. */
+export const hardness = (c, stretch) => 0.24 + 0.92 * clamp(0.55 * clamp((len(c.v) - 2.8) / 4.5, 0, 1) + 0.40 * clamp((len(c.w) / RPM - 900) / 3600, 0, 1) + 0.45 * Math.max(0, stretch), 0, 1.1);
 export const faceSigma = (lv, effort, stretch, side) => lv.face * (0.75 + 0.55 * clamp(effort, 0, 1.2) ** 2) * (1 + 0.8 * Math.max(0, stretch)) * (side === 'bh' ? 1.08 : 1);
 
 /** 0..1: how unpleasant this ball will be for the opponent. */
@@ -141,11 +143,11 @@ function emergency(sim, i) {                                                  //
 /** Play the chosen stroke: racket movement for the spin the AI THINKS it sees + motor noise, then the true impact. */
 export function execute(sim, i, d, ball) {
   const me = sim.P[i], lv = skill(me), rng = sim.rng, dirZ = i === 0 ? -1 : 1; if (!d.r) return null;
-  const S = d.r, read = sim.spinRead(i), wSeen = ball.w.map((w) => w * (1 + read));
+  const S = d.r, read = sim.spinRead(i) * Math.sqrt(hardness(ball, d.stretch)), wSeen = ball.w.map((w) => w * (1 + read));
   const inv = inverseImpact({ v: ball.v, w: wSeen }, S.L.v, S.L.w, S.rb), speed = len(inv.V);
-  const sig = faceSigma(lv, speed / lv.racket, d.stretch, d.side) * D, right = unit(cross([0, 1, 0], inv.n));
+  const hd = hardness(ball, d.stretch), sig = faceSigma(lv, speed / lv.racket, d.stretch, d.side) * D * hd, right = unit(cross([0, 1, 0], inv.n));
   let n = rotAxis(inv.n, right, rng.gauss(0, sig)); n = rotAxis(n, [0, 1, 0], rng.gauss(0, sig * 0.9));
-  const V = inv.V.map((v) => v * (1 + rng.gauss(0, lv.speed))), o = impact(ball, n, V, S.rb);
+  const V = inv.V.map((v) => v * (1 + rng.gauss(0, lv.speed * hd))), o = impact(ball, n, V, S.rb);
   return o && { v: o.v, w: o.w, n, V };
 }
 
