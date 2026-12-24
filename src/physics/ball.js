@@ -51,7 +51,7 @@ export function bounceOn(s, n, mu = PHYS.muTable) {
   const u = [0, 1, 2].map((i) => s.v[i] + vn * n[i] + s.w[(i + 1) % 3] * c[(i + 2) % 3] - s.w[(i + 2) % 3] * c[(i + 1) % 3]), um = Math.hypot(...u), jt = um > 1e-6 ? Math.min(mu * jn, um * k / (1 + k)) / um : 0, J = u.map((q) => -jt * q);
   for (let i = 0; i < 3; i++) { s.v[i] += jn * n[i] + J[i]; s.w[i] += (c[(i + 1) % 3] * J[(i + 2) % 3] - c[(i + 2) % 3] * J[(i + 1) % 3]) / (k * r * r); }
 }
-const BOARD = 0.025;                                                // thickness of the table top
+const BOARD = 0.060;                                                // height of the edge: board and steel frame
 /** Does the ball touch the rim on its way from a to b? -> {f: share of the way, n: normal, top: on the upper edge (a good ball) or on the side below it (out)} */
 function rim(a, b) {
   const W = TABLE.halfWidth, L = TABLE.halfLength, H = TABLE.height, r = BALL.radius, near = (p) => p[1] > H - BOARD - 0.09 && p[1] < H + 0.09 && Math.abs(p[0]) < W + 0.09 && Math.abs(p[2]) < L + 0.09 && (Math.abs(p[0]) > W - 0.09 || Math.abs(p[2]) > L - 0.09);

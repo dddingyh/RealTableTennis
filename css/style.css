@@ -34,3 +34,5 @@ h2 { font-size: 15px; margin-bottom: 10px; } h2 em { font-style: normal; font-we
 body.teaching #score { left: auto; right: 110px; transform: none; } body.teaching #score, body.teaching #shot { display: none; }
 #losses { margin-top: 10px; color: var(--dim); line-height: 1.6; }
 body.teaching #incoming { display: none; }
+
+#t-again { margin-top: 10px; min-height: 36px; padding: 0 12px; border: 1.5px solid var(--line); border-radius: 9px; background: none; color: var(--ink); font: inherit; font-size: 14px; cursor: pointer; }

@@ -9,7 +9,7 @@ import { strokeGoal } from './stroke.js';
 export const ARTS = {
   real: { name: '真实', place: arena, env: 'dark', ball: 0.30, spin: { top: 0xff8a3c, back: 0x49b6ff, flat: 0xf4f1e6 },
     film: { exposure: 1.06, curve: 0, bloom: [0.22, 0.6, 1.3], focus: 9.6, range: 7, blur: 6, vignette: 0.36, sat: 0.97, contrast: 1.05, lift: [0.004, 0.006, 0.014], gain: [1.01, 1.0, 0.985], grain: 0.022 } },
-  anime: { name: '日漫', place: gym, table: { top: 0x0c3c84, edge: 0x123062, frame: 0x2b323c, accent: 0xd8dde4, brand: '', glare: 0.22 }, env: 'day', ball: 0.45, spin: { top: 0xff7a2a, back: 0x18b4ff, flat: 0xffffff },
+  anime: { name: '日漫', place: gym, table: { top: 0x0c3c84, edge: 0x1b1e24, frame: 0x2b323c, accent: 0xd8dde4, brand: '', glare: 0.22 }, env: 'day', ball: 0.45, spin: { top: 0xff7a2a, back: 0x18b4ff, flat: 0xffffff },
     film: { exposure: 0.90, curve: 1, bloom: [0.22, 0.8, 0.95], focus: 7.4, range: 7, blur: 7, vignette: 0.16, sat: 1.16, contrast: 1.12, lift: [0.012, 0.020, 0.045], gain: [1.0, 1.0, 1.0], grain: 0.008 } },
 };
 export const ART_CAMERA = { fov: 34, look: 1.16 };

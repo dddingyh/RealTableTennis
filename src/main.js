@@ -42,14 +42,15 @@ function teachUi() {
   const t = tutor; let q = '', opts = []; if (t) {
     if (t.done && !cfg.learned[t.L.id]) { cfg.learned[t.L.id] = 1; save(); return teachUi(); }
     const nx = LESSONS[LESSONS.indexOf(t.L) + 1]; if (t.ask) { q = t.ask.q; opts = t.ask.options.map((o) => ({ text: o.text, go: () => { t.answer(o.id); teachUi(); } })); } else if (t.done) { q = '这一关过了'; opts = [...(nx ? [{ text: '下一关：' + nx.name, go: () => toLesson(nx.id) }] : [{ text: '去对打', go: () => begin('match') }]), { text: '再练一次', go: () => toLesson(t.L.id) }]; sim.waiting = true; }
-    $('t-name').textContent = `${t.L.group}　${t.L.name}`; $('t-dots').innerHTML = Array.from({ length: t.L.need }, (_, i) => `<i class="${i < t.good ? 'on' : ''}"></i>`).join(''); $('t-title').textContent = t.msg ? t.msg.title : ''; $('t-text').textContent = t.msg ? t.msg.text : ''; $('teach').className = t.msg ? t.msg.tone : '';
+    $('t-name').textContent = `${t.L.group}　${t.L.name}`; $('t-dots').innerHTML = Array.from({ length: t.L.need }, (_, i) => `<i class="${i < t.good ? 'on' : ''}"></i>`).join(''); $('t-title').textContent = t.msg ? t.msg.title : ''; $('t-text').textContent = t.msg ? t.msg.text : ''; $('teach').className = t.msg ? t.msg.tone : ''; $('t-again').hidden = !!(sim.demo || t.ask || t.done || t.L.type === 'quiz' || t.L.blind);
   }
   const key = q + opts.map((o) => o.text).join(); options = opts; if (key !== asked) { asked = key; $('t-opts').replaceChildren(...opts.map((o, i) => { const b = document.createElement('button'); b.textContent = o.text; b.onclick = () => choose(i); return b; })); if (host) host.send({ t: 'ask', q, opts: opts.map((o) => o.text) }); }
 }
+$('t-again').onclick = (e) => { if (tutor) tutor.again(); e.target.textContent = '下一球示范'; setTimeout(() => { e.target.textContent = '再看示范'; }, 1500); e.target.blur(); };
 let options = []; function choose(i) { const o = options[i]; if (o) o.go(); }
 /** Side view of the racket: how the phone is tilted now, and where it should be. */
 function faceGauge() {
-  const rg = tutor && !tutor.done && tutor.face, live = phoneLive(); $('t-face').hidden = !(rg && live); if (!rg || !live) return; let n = qrot(view.pose.q, [0, 0, 1]); if (n[2] > 0) n = n.map((v) => -v); const a = Math.asin(Math.max(-1, Math.min(1, n[1]))) * 57.3, at = (d) => { const w = -d / 57.3; return `${(54 * Math.sin(w)).toFixed(1)} ${(-54 * Math.cos(w)).toFixed(1)}`; };
+  const rg = tutor && !tutor.done && !sim.demo && tutor.face, live = phoneLive(); $('t-face').hidden = !(rg && live); if (!rg || !live) return; let n = qrot(view.pose.q, [0, 0, 1]); if (n[2] > 0) n = n.map((v) => -v); const a = Math.asin(Math.max(-1, Math.min(1, n[1]))) * 57.3, at = (d) => { const w = -d / 57.3; return `${(54 * Math.sin(w)).toFixed(1)} ${(-54 * Math.cos(w)).toFixed(1)}`; };
   $('tf-r').setAttribute('transform', `rotate(${(-a).toFixed(1)})`); $('tf-range').setAttribute('d', `M0 0 L${at(rg[1])} A54 54 0 0 1 ${at(rg[0])} Z`); const ok = a >= rg[0] && a <= rg[1]; $('t-face').className = ok ? 'ok' : ''; $('tf-t').textContent = ok ? '拍面正好' : a > rg[1] ? '再往前压' : '再抬起来';
 }
 function modeUi() { const te = cfg.mode === 'teach'; $('teachbox').hidden = !te; $('feedbox').hidden = cfg.mode !== 'feed'; $('opp').hidden = cfg.mode === 'feed' || te; $('brain').hidden = cfg.mode === 'feed' || te; $('data').hidden = cfg.mode === 'demo'; }
@@ -80,12 +81,12 @@ function onEvents() {
     view.event(e, sim); if (tutor) { tutor.event(e); if (e.type !== 'bounce') teachUi(); }
     if (e.type === 'hit') {
       sfx.racket(e.speed); { const k = Math.max(0, Math.min(1, (e.speed - 8) / 8)), q = view.project(e.pos); view.impact(e.pos, k); fx.hit(q[0], q[1], k); } if (Math.abs(e.top) > 2800) sfx.brush(); const me = e.by === 0 && sim.P[0].human;
-      if (me) {
+      if (me && !sim.demo) {
         $('incoming').className = ''; const err = e.errPitch, head = `<b>${e.kind === 'serve' && e.label ? '发球 · ' + e.label : SHOT_CN[e.kind] || '击球'}</b>　${Math.round(e.speed * 3.6)} km/h<br><span class="${cls(e.top)}">${spinText(e.top)}</span>${sideText(e.side_) ? `<br><span class="side">${sideText(e.side_)}</span>` : ''}`; const dr = sim.drill, weak = dr && dr.aim && e.kind !== 'serve' && (dr.aim > 0 ? e.top < dr.aim * 0.5 : e.top > dr.aim * 0.4);
         $('shot').innerHTML = head + (e.kind === 'serve' ? '' : `<br>时机 ${Math.abs(e.timingMs) < 1 ? '正好' : (e.timingMs < 0 ? '早 ' : '晚 ') + Math.abs(Math.round(e.timingMs)) + ' ms'}` + (e.live && phoneLive() ? `<br>拍面${err > 0 ? '偏后仰' : '偏前倾'} ${Math.abs(err).toFixed(0)}°，辅助修正 ${Math.abs(e.assist).toFixed(0)}°` : ''));
         if (tutor) { /* the lesson panel speaks */ } else if (e.kind === 'serve') pop(e.label || '', `${Math.round(e.speed * 3.6)} km/h　${e.timing === 'early' ? '挥早了' : e.timing === 'late' ? '挥晚了' : '时机好'}`, 800); else if (weak) pop(dr.aim > 0 ? '多往上摩擦' : '拍面后仰，往下切', '', 500); else if (e.crisp) pop('正好！', '发力加成', 450);
         if (host) host.send({ t: 'fb', timing: e.timing, ms: e.timingMs || 0, kind: e.kind, kmh: e.speed * 3.6, top: e.top, side: e.side_ });
-      } else if (e.by === 1 && sim.P[0].human && !(tutor && (tutor.L.blind || tutor.L.type === 'quiz'))) { const i = $('incoming'); i.className = 'on ' + cls(e.top); i.textContent = `来球：${SHOT_CN[e.kind] || ''}　${spinText(e.top)}${Math.abs(e.side_) > 900 ? `　侧旋往${e.side_ > 0 ? '右' : '左'}拐` : ''}${sim.plan && sim.plan.side && !sim.plan.out ? (sim.plan.side === 'fh' ? '　→ 正手' : '　→ 反手') : ''}`; if (e.label) $('why').textContent = e.label; }
+      } else if (e.by === 1 && sim.P[0].human && !(tutor && (tutor.L.blind || tutor.L.type === 'quiz'))) { const i = $('incoming'); i.className = 'on ' + cls(e.top); i.textContent = `来球：${SHOT_CN[e.kind] || ''}　${spinText(e.top)}${Math.abs(e.side_) > 900 ? `　侧旋往${e.side_ > 0 ? '右' : '左'}拐，往${e.side_ > 0 ? '右' : '左'}打` : ''}${sim.plan && sim.plan.side && !sim.plan.out ? (sim.plan.side === 'fh' ? '　→ 正手' : '　→ 反手') : ''}`; if (e.label) $('why').textContent = e.label; }
     } else if (e.type === 'bounce') { if (e.type && e.pos) { if (e.side !== undefined) { if (e.edge) { sfx.edge(); pop('擦边！', '', 800); } else sfx.table(4); view.mark(e.pos, sim.lastShot ? sim.lastShot.top : 0); } else if (!e.dead) sfx.floor(); } }
     else if (e.type === 'streak') { paintScore(); if (e.n % 10 === 0) pop(`连续 ${e.n} 板`, '', 900); }
     else if (e.type === 'net') { sfx.net(); view.netHit(e); }

@@ -95,7 +95,27 @@ export class View {
   basis(n, side, right) {                                             // racket head to the player's forehand / backhand side, red rubber = forehand
     const z = side === 'fh' ? n : mul(n, -1); let y = add([right * (side === 'fh' ? 1 : -1), 0, 0], [0, 0.55, 0]); y = unit(sub(y, mul(z, dot(y, z)))); const x = cross(y, z); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V3(x), V3(y), V3(z)));
   }
+  /** The model stroke of a lesson: the racket runs along one straight line through the ball, face fixed, slowly enough to follow. */
+  demoGoal(sim) {
+    const d = sim.demo, pl = sim.plan, st = sim.P[0].stroke; let c = null, u = 9;
+    if (sim.phase === 'serve' && sim.server === 0) { const b = sim.servePos(0); c = [b[0], b[1] + TOSS.hit, b[2]]; u = (sim.tossClock ?? -1) > 0 ? sim.tossClock - TOSS.T : -1; } else if (st && sim.time - st.t < 0.9 && sim.lastBy === 0) { c = st.p; u = sim.time - st.t; } else if (pl && !pl.out && pl.to === 0) { c = pl.ideal.p; u = sim.time - pl.tIdeal; }
+    if (!c) return this.demoAt || null; const m = Math.hypot(...d.V) || 1, w = clamp((u + 0.24) / 0.40, 0, 1), way = -0.46 + 0.82 * w; this.demoC = { c, dir: mul(d.V, 1 / m), from: -0.46, to: 0.36 };
+    return this.demoAt = { p: add(c, mul(d.V, way / m)), n: d.n, side: d.side || 'fh', fast: 1 };
+  }
+  /** Drawn over the model stroke: a yellow arrow along the way of the hand; for incoming sidespin the arc of the ball with its chord, and where the face has to look. */
+  guide(sim) {
+    const d = sim.demo; if (!this.gd) { const g = new THREE.Group(), y = new THREE.MeshBasicMaterial({ color: 0xffd35c, transparent: true, opacity: 0.92, depthTest: false }), w = new THREE.MeshBasicMaterial({ color: 0x6fe695, transparent: true, opacity: 0.92, depthTest: false }), arrow = (m) => { const a = new THREE.Group(), b = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 1, 10), m), h = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.075, 18), m); b.renderOrder = h.renderOrder = 6; a.add(b, h); a.b = b; a.h = h; return a; }; const strip = (c, o, ord) => { const q = new THREE.BufferGeometry(), N = 240, ix = []; q.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 6), 3)); for (let i = 0; i < N - 1; i++) ix.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2); q.setIndex(ix); const l = new THREE.Mesh(q, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthTest: false, side: THREE.DoubleSide })); l.frustumCulled = false; l.renderOrder = ord; return l; }; this.gd = { g, hand: arrow(y), face: arrow(w), fill: strip(0xb56bff, 0.30, 5), arc: strip(0xe3bcff, 0.95, 6), chord: strip(0xffffff, 0.85, 6), pts: [] }; g.add(this.gd.fill, this.gd.arc, this.gd.chord, this.gd.hand, this.gd.face); }
+    const G = this.gd; if (G.g.parent !== this.scene) this.scene.add(G.g); G.g.visible = !!d; if (!d) { G.pts.length = 0; this.demoAt = this.demoC = null; return; }
+    const put = (a, p, q) => { const A = V3(p), D = V3(q).sub(A), l = D.length() || 1e-3; a.position.copy(A); a.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), D.normalize()); a.b.scale.y = Math.max(0.01, l - 0.07); a.b.position.y = (l - 0.07) / 2; a.h.position.y = l - 0.037; };
+    const C = this.demoC, side = sim.lastShot && sim.lastShot.by === 1 && Math.abs(sim.lastShot.side_) > 1200, bow = side || (G.pts.length && sim.lastBy === 0 && G.bow); G.hand.visible = !!C; if (C) put(G.hand, add(C.c, add(mul(C.dir, C.from), [0, 0.11, 0])), add(C.c, add(mul(C.dir, C.to), [0, 0.11, 0])));
+    if (sim.lastBy === 1 && sim.ball && sim.phase === 'rally') { if (G.shot !== sim.lastShot) { G.shot = sim.lastShot; G.pts.length = 0; } G.bow = side; if (G.pts.length < 239) G.pts.push(sim.ball.p.slice()); }
+    const on = !!bow && G.pts.length > 3; G.arc.visible = G.chord.visible = G.fill.visible = on; G.face.visible = on && !!C; if (!on) return;
+    const P = G.pts, A = P[0], B = P[P.length - 1], put2 = (l, f) => { const a = l.geometry.attributes.position; for (let i = 0; i < P.length; i++) { const [u, v] = f(P[i], (P[i][2] - A[2]) / ((B[2] - A[2]) || 1)); a.setXYZ(2 * i, ...u); a.setXYZ(2 * i + 1, ...v); } a.needsUpdate = true; l.geometry.setDrawRange(0, 6 * (P.length - 1)); }, on2 = (t) => A[0] + (B[0] - A[0]) * t;          // bow = the arc the ball draws and its chord, seen from above
+    put2(G.arc, (q) => [[q[0] - 0.009, q[1], q[2]], [q[0] + 0.009, q[1], q[2]]]); put2(G.chord, (q, t) => [[on2(t) - 0.005, q[1], q[2]], [on2(t) + 0.005, q[1], q[2]]]); put2(G.fill, (q, t) => [q, [on2(t), q[1], q[2]]]);
+    if (C) put(G.face, C.c, add(C.c, mul(unit([d.n[0], 0, d.n[2]]), 0.50)));
+  }
   racketGoal(sim, i) {
+    if (i === 0 && sim.demo) { const g = this.demoGoal(sim); if (g) return g; }
     const p = sim.P[i], r = sim.right(i), f = i ? 1 : -1, ready = { p: [p.x + r * 0.2, 1.0, p.z + f * 0.42], n: unit([0, 0.05, f]), side: 'bh' }, st = p.stroke, t = sim.time;
     if (sim.phase === 'serve' && sim.server === i && sim.ball) {              // racket waits behind and below the ball, draws back while it is in the air, meets it on the way down
       const b = sim.servePos(i), t = sim.tossClock ?? -1, back = t > 0 ? Math.sin(clamp(t / TOSS.T, 0, 1) * Math.PI) : 0; return { p: [b[0] + r * (0.015 + 0.10 * back), b[1] - 0.02 - 0.05 * back, b[2] - f * (0.13 + 0.20 * back)], n: unit([0, 0.35, f]), side: 'fh', fast: 0.5, serve: true };
@@ -137,8 +157,8 @@ export class View {
   render(sim0, dt) {
     const sim = this.between(sim0);
     for (const i of [0, 1]) {
-      const g = this.racketGoal(sim, i), s = this.rs[i], R = this.rackets[i]; if (!s.p) s.p = g.p.slice(); const live = i === 0 && sim.P[0].human && this.pose && performance.now() - this.pose.at < 500;
-      if (i === 0 && sim.P[0].human) {                                       // critically damped spring: continuous speed, no jumps; only the hit itself is quick
+      const g = this.racketGoal(sim, i), s = this.rs[i], R = this.rackets[i]; if (!s.p) s.p = g.p.slice(); const live = i === 0 && sim.P[0].human && this.pose && performance.now() - this.pose.at < 500 && !sim.demo;
+      if (i === 0 && sim.P[0].human && !sim.demo) {                                       // critically damped spring: continuous speed, no jumps; only the hit itself is quick
         this.spring(s, g, dt);
       } else s.p = lerp3(s.p, g.p, 1 - Math.exp(-dt * (g.fast >= 1 ? 90 : 10 + 45 * (g.fast ?? 0.1))));
       const q = live ? new THREE.Quaternion(...this.pose.q) : this.basis(g.n, g.side, sim.right(i)); s.q.slerp(q, live ? 1 - Math.exp(-dt * 60) : 1 - Math.exp(-dt * (g.fast >= 1 ? 80 : 16)));
@@ -157,7 +177,9 @@ export class View {
     this.sparks = this.sparks.filter((f) => { f.t += dt; f.m.quaternion.copy(this.cam.quaternion); f.m.scale.setScalar(1 + f.t * (8 + 22 * f.k)); f.m.material.opacity = Math.max(0, (0.5 + 0.5 * f.k) * (1 - f.t * 5)); if (f.t < 0.2) return true; this.scene.remove(f.m); f.m.geometry.dispose(); f.m.material.dispose(); return false; });
     const pl = sim.plan, q = this.cue.g, u = pl && !pl.out && pl.to === 0 ? (pl.tIdeal - sim.time) / sim.K.timeScale : 9, on = this.show.cue && u < CUE.show && u > -0.10 && sim.P[0].human && !sim.human.pending && sim.phase === 'rally'; q.visible = on;
     if (on) { const k = Math.max(0, u) / CUE.show; q.position.set(...pl.ideal.p); q.quaternion.copy(this.cam.quaternion); q.scale.setScalar(CUE.end + (CUE.start - CUE.end) * k); q.material.opacity = clamp((1 - k) * 2.4, 0, 0.85) * (u < 0 ? 1 + u / 0.10 : 1); q.material.color.set(u < 0.045 ? 0x8dff9a : 0xffe08a); }
-    const c = this.rig.update(sim, sim.paused ? 0 : dt, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : this.show.sway, { p: this.camPos, look: this.art ? ART_CAMERA.look : 1.0 }); this.cam.position.set(...c.p); this.cam.up.set(Math.sin(c.roll), Math.cos(c.roll), 0); this.cam.lookAt(...c.at);
+    this.guide(sim); const c = this.rig.update(sim, sim.paused ? 0 : dt, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : this.show.sway, { p: this.camPos, look: this.art ? ART_CAMERA.look : 1.0 }); this.demoK = (this.demoK || 0) + ((sim.demo ? 1 : 0) - (this.demoK || 0)) * (1 - Math.exp(-dt * 4.5)); if (sim.demo) { const q = this.demoC ? this.demoC.c : [0.2, 1, 1.5]; this.demoCam = sim.demo.view === 'top' ? { p: [0.05, 3.5, 2.75], at: [0.05, 0.8, 0.55] } : { p: [q[0] + 2.05, 1.28, q[2] + 0.75], at: [q[0] - 0.1, 0.98, q[2] - 0.28] }; }          // a lesson is shown from where it is best understood
+    if (this.demoCam && this.demoK > 0.002) { const e = this.demoK * this.demoK * (3 - 2 * this.demoK); c.p = lerp3(c.p, this.demoCam.p, e); c.at = lerp3(c.at, this.demoCam.at, e); c.roll *= 1 - e; }
+    this.cam.position.set(...c.p); this.cam.up.set(Math.sin(c.roll), Math.cos(c.roll), 0); this.cam.lookAt(...c.at);
     if (this.art) this.art.film.render(this.scene, this.cam, dt); else this.r.render(this.scene, this.cam);
   }
 }

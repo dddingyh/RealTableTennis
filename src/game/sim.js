@@ -22,7 +22,7 @@ export const DEFAULTS = Object.freeze({
   BIAS0: 90, BIAS_MIN: -80, BIAS_MAX: 320, BIAS_RATE: 0.06,
   HOLD_RATE: 0.55, HOLD_MAX: 0.20,              // gentle and eased: slow-down while an announced swing is still in the air (real s)
   AIM_X: 0.56, PULL: 0.22,                      // metres at the far end for a full diagonal; sideways drift of a mistimed ball
-  BRUSH_FREE: 24,                               // deg between swing and face that count as a plain hit; more is a sideways brush
+  BRUSH_FREE: 17,                               // deg between swing and face that count as a plain hit; more is a sideways brush
   SWEEP: 50, SPREAD: 35, CENTER_RATE: 0.06,     // deg: people sweep across the body (measured on a real phone: forehand ~50 deg to one side, backhand to the other); direction = deviation from the own habit
   HARD: 0.34,                   // how much a heavy, fast or far ball weakens the assist (this is what makes attacking worthwhile, for both sides)
   RAW_PITCH_MAX: 13, POWER_GAIN: 1.0, VMAX_SWING: 13,
@@ -102,7 +102,7 @@ export class Sim {
     this.emit('serve-ready', { by: s, idea: this.serveIdea && this.serveIdea.label });
   }
   /** Human serve, step 1: the racket lifts the ball. Step 2 is any swing while it is in the air. Not hit = caught, no fault. */
-  tossUp() { if (this.phase === 'serve' && this.server === 0 && this.P[0].human && (this.toss === null || this.toss === undefined) && this.tossT > 0.25 && !this.paused) { this.toss = this.tossT; this.armed = null; this.tossHit = null; this.emit('toss', {}); } }
+  tossUp(demo = false) { if (this.demo && !demo) return; if (this.phase === 'serve' && this.server === 0 && this.P[0].human && (this.toss === null || this.toss === undefined) && this.tossT > 0.25 && !this.paused) { this.toss = this.tossT; this.armed = null; this.tossHit = null; this.emit('toss', {}); } }
   tickServe(dt) {                                                      // both serve the same way: palm, a real toss well above head-of-racket height, struck on the way down at about net height
     const s = this.server, me = this.P[s], base = this.serveSpot(s); { // the swing is seen about 0.1 s after the hand made it: near the hitting height the ball takes its time, and it waits for a swing that has already begun
       let k = 1; if (me.human && (this.toss ?? null) !== null && !this.armed) { const u = this.tossT - this.toss - TOSS.T; k = u < -0.10 ? 1 : u < 0 ? lerp(1, 0.5, (u + 0.10) / 0.10) : this.real - this.human.preAt < 0.30 ? 0.10 : 0.5; } this.tossT += dt * k;
@@ -112,6 +112,7 @@ export class Sim {
       if (t > 0.35 && y <= TOSS.hit && this.serveIdea) { const q = this.serveIdea; this.ball = { p: q.p.slice(), v: q.v.slice(), w: q.w.slice() }; this.launched(s, 'serve', 'fh', { n: unit([q.v[0], q.v[1] + 2, q.v[2]]), V: q.v.map((c) => c * 0.6) }, { label: q.label, zone: q.zone }); }
       return;
     }
+    if (this.demo && (this.toss ?? null) === null && this.tossT > 0.5) { this.tossUp(true); this.armed = { sw: this.demo, sp: len(this.demo.V), dt: 0 }; }
     if (this.toss === null || this.toss === undefined) { this.tossClock = -1; this.ball.p = base.slice(); return; }
     const t = this.tossClock = this.tossT - this.toss, y = TOSS.high(t); this.ball.p = [base[0], base[1] + (t < 0.3 ? Math.max(0, y) : y), base[2]];
     if (t >= TOSS.T && this.tossHit === null) this.tossHit = this.real; if (this.armed && t > 0.35 && y <= TOSS.hit) { const q = this.armed; this.armed = null; this.humanServe(q.sw, q.dt); return; }
@@ -199,7 +200,8 @@ export class Sim {
     const pl = this.plan; if (!pl || pl.out) return; const me = this.P[pl.to];
     if (me.thinking) this.think(me);
     if (!me.human) { const d = me.idea; if (d && this.time >= d.c.t - H / 2) this.aiHit(pl.to, d); return; }
-    const h = this.human, s = h.pending; if (!s) return;
+    const h = this.human; if (this.demo && this.time >= pl.tIdeal && !h.pending) { const d = this.demo; h.pending = { V: d.V, n: d.n, aim: d.aim || 0, demo: true, dt: 0, raw: 0, sp: len(d.V), tWant: this.time }; }
+    const s = h.pending; if (!s) return;
     if (this.time >= pl.tFirst && this.time >= Math.min(pl.tIdeal, s.tWant)) this.humanHit(s);
   }
   aiHit(i, d) {
@@ -229,6 +231,7 @@ export class Sim {
     const held = h.side && this.real - (h.sideAt ?? -9) < 0.8 ? (h.side === 'fh' ? 0.35 : -0.35) : 0, score = clamp(near, -1, 1) + held + (ballSide === 'fh' ? 0.22 : ballSide === 'bh' ? -0.22 : 0); return { side: score >= 0 ? 'fh' : 'bh', sure: Math.abs(score), psi };
   }
   sideOf(sw, ballSide) {
+    if (sw.demo) return ballSide;
     if (!sw.n || !sw.V) return sw.side || ballSide; const h = this.human, q = this.classify(sw, ballSide), c = h.sweep, r = this.right(0); h.sure = q.sure; if (q.sure > 0.25) c[q.side] += clamp(q.psi - c[q.side], -45, 45) * 0.10;
     const mid = clamp((c.fh + c.bh) / 2, -55, 55), gap = clamp((c.bh - c.fh) * r, 70, 130); c.fh = mid - r * gap / 2; c.bh = mid + r * gap / 2; return q.side;
   }
@@ -245,11 +248,11 @@ export class Sim {
   }
   /** Sidespin comes from brushing: the hand moves sideways past the ball while the face looks elsewhere. Moving where the face looks is a plain hit. m/s along the face, + = to the right. */
   sideBrush(sw) {
-    if (!sw.V || !sw.n) return sw.brush || 0; const n = sw.n[2] > 0 ? mul(sw.n, -1) : sw.n, d = headingX([sw.V[0], 0, Math.min(sw.V[2], -0.2)], -1) - headingX(n, -1), a = clamp((Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) / D - this.K.BRUSH_FREE) / 26, 0, 1);
+    if (!sw.V || !sw.n) return sw.brush || 0; const n = sw.n[2] > 0 ? mul(sw.n, -1) : sw.n, d = headingX([sw.V[0], 0, Math.min(sw.V[2], -0.2)], -1) - headingX(n, -1), a = clamp((Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) / D - this.K.BRUSH_FREE) / 22, 0, 1);
     return a * Math.sign(Math.sin(d)) * Math.min(5, 0.85 * len(sw.V));
   }
   aimOf(sw, side) {                                                   // -1..1, + = to the player's right
-    if (!sw.V) return sw.aim || 0;
+    if (!sw.V || sw.demo) return sw.aim || 0;
     if (sw.aim !== undefined && !sw.V) return sw.aim; const V = sw.V, n = !sw.n ? [V[0], 0, Math.min(V[2], -0.3)] : sw.n[2] > 0 ? mul(sw.n, -1) : sw.n;
     const psi = (headingX(n, -1) * 0.45 + headingX([V[0], 0, Math.min(V[2], -0.3)], -1) * 0.55) / D, h = this.human; h.lastPsi = psi;
     if (!sw.n) return clamp(psi / 32, -1.15, 1.15);
@@ -258,7 +261,7 @@ export class Sim {
   }
   /** A stroke from the phone ({V, n, ageMs}) or keyboard / mouse ({kind, aim, power}). ageMs: how long ago (real ms) the peak of the swing was. */
   swing(sw) {
-    if (this.paused || this.feedCfg.look) return; const h = this.human; h.preAt = -9;
+    if (this.paused || this.feedCfg.look || this.demo) return; const h = this.human; h.preAt = -9;
     if (this.phase === 'serve' && this.server === 0 && this.P[0].human) {
       const V = sw.V, sp = V ? len(V) : 9, up = V ? V[1] / (sp || 1) : 0, air = this.toss !== null && this.toss !== undefined, since = air ? this.tossT - this.toss : -1, log = (r) => { const q = (this.human.serves ||= []); q.push({ r, since: +since.toFixed(2), V, up: +up.toFixed(2) }); if (q.length > 60) q.shift(); };
       // Only a movement towards the table strikes the ball. The lift itself and the hand sinking back after it are no strokes (on a real phone they came as 1-2 m/s "swings" and made every serve limp).
@@ -292,7 +295,7 @@ export class Sim {
     const q = inverseImpact(b, L.v, L.w, rb); return { pitch: elevation(q.n), yaw: headingX(q.n, -1), V: q.V, kill: true };
   }
   humanHit(s) {
-    if (!s.takeback) this.learn(s.raw, 1);
+    if (!s.takeback && !s.demo) this.learn(s.raw, 1);
     const K = this.K, me = this.P[0], b = this.ball, pl = this.plan, h = this.human, side = this.sideOf(s, pl.side), rel = (b.p[0] - me.x) * this.right(0), wrong = side !== pl.side && (this.human.sure || 0) > 0.5 && (rel < -0.35 || rel > 0.6), st = this.standFor(0, b.p, pl.side), r = this.right(0);
     const gap = Math.hypot(st[0] - me.x, Math.max(0, Math.abs(st[1] - me.z) - 0.35)), reach = Math.max(0, (gap - 0.2) / K.REACH), stretch = Math.min(2, reach + (wrong ? 0.2 : 0));                 // forehand swing at a backhand ball (or the reverse): possible, but cramped
     if (reach > K.LUNGE) { this.whiff('reach', s.dt); this.plan = { ...pl, out: true }; return; }
@@ -307,13 +310,15 @@ export class Sim {
     const rawPitch = n ? elevation(n) : null, raw = s.V ? len(s.V) : s.kind === 'smash' ? 9 : 4, kill = b.p[1] > 1.13 && raw > 4.4; let sol = kill ? this.killShot(b, tx, raw, crisp, rb) : null; sol = sol || solveFace(b, V, rb, tx, depth, -1, clamp(rawPitch ?? 0, -1.1, 1.1));
     const inc = spinParts(b.v, b.w), hard = clamp(0.40 * clamp((len(b.v) - 4.8) / 3.6, 0, 1) + 0.30 * clamp((inc.total - 1800) / 2800, 0, 1) + 0.55 * Math.min(1, stretch) + 0.25 * clamp((0.6 - (this.time - this.lastHit)) / 0.25, 0, 1), 0, 1.2);
     const soft1 = clamp((1 - K.ASSIST) / 0.25, 0.22, 1), A0 = clamp(K.ASSIST * (1 - soft1 * (0.3 * off + K.HARD * hard)), 0, 1), A = crisp ? lerp(A0, K.ASSIST, 0.6) : A0;
+    // Incoming sidespin kicks the ball off the racket to the side opposite to its curve. The help takes over only a part of that; the rest is up to the player: play towards the side the ball curves to.
+    let kick = 0; if (sol && Math.abs(inc.side) > 500) { const plain = solveFace({ ...b, w: [b.w[0], 0, b.w[2]] }, V, rb, tx, depth, -1, sol.pitch); if (plain) kick = clamp(sol.yaw - plain.yaw, -0.6, 0.6) * (1 - (s.demo ? 1 : K.SIDE_HELP ?? clamp(0.6 + (K.ASSIST - 0.94) * 4, 0, 0.9))); }
     let face, U, errP = 0;
     if (sol) {
       const lm = K.RAW_PITCH_MAX * D, ep = rawPitch === null ? this.rng.gauss(0, 14 * D) : rawPitch - sol.pitch; errP = ep;
       const soft = K.ASSIST > 0.02 ? lerp(ep, lm * Math.tanh(ep / lm), Math.min(1, K.ASSIST * 2)) : ep;
       const jit = this.rng.gauss(0, (1.5 + 6 * off + 5 * Math.min(1, stretch)) * D);                                  // off-centre contact shakes the face
       const yawRaw = n && K.ASSIST < 0.5 ? headingX(n, -1) : sol.yaw;                     // raw mode: the real heading of the racket
-      const pitch = sol.pitch + (soft + jit) * (1 - A), yaw = sol.yaw + ((yawRaw - sol.yaw) * (1 - K.ASSIST * 2 > 0 ? 1 - K.ASSIST * 2 : 0)) + this.rng.gauss(0, 3 * D) * off;
+      const pitch = sol.pitch + (soft + jit) * (1 - A), yaw = sol.yaw + ((yawRaw - sol.yaw) * (1 - K.ASSIST * 2 > 0 ? 1 - K.ASSIST * 2 : 0)) + this.rng.gauss(0, 3 * D) * off - kick;
       face = fromAngles(pitch, yaw, -1); U = sol.kill ? sol.V : lerp3(V, sol.V, K.ASSIST < 0.02 ? 0 : 1 - (1 - A) * 0.3);          // the pace is reined in more readily than the face: hard swings should not simply fly out
     } else { face = n || unit([0, 0.1, -1]); U = V; }
     const bare = n && impact(b, n, s.V || V0, rb), rawIn = bare ? landsIn(arc(b.p, bare.v, bare.w), -1) : null;             // what the very same swing would have done without any help
@@ -321,7 +326,7 @@ export class Sim {
     b.v = o.v; b.w = o.w; const q = spinParts(o.v, o.w); me.x += clamp(st[0] - me.x, -0.12, 0.12); this.stats.hits++;
     const kind = sol && sol.kill ? 'smash' : o.v[2] < -12.5 && Math.abs(q.top) < 2200 && b.p[1] > 1.0 ? 'smash' : q.top > 2600 ? 'loop' : q.top > 700 ? 'drive' : q.top < -700 ? (b.p[2] > 2.2 ? 'chop' : 'push') : sp < 2 ? 'block' : 'flat';
     const timing = Math.abs(s.dt) <= K.T_PERFECT ? 'perfect' : s.dt < 0 ? 'early' : 'late';
-    h.shots.push({ dt: s.dt, age: s.ageMs || 0, raw: s.raw, side, want: pl.side, sure: +(this.human.sure || 0).toFixed(2), held: this.human.side, sweep: Math.round(headingX([(s.V || V0)[0], 0, Math.min((s.V || V0)[2], -0.2)], -1) / D), centers: { ...this.human.sweep }, wrong, crisp, stretch: +stretch.toFixed(2), kind, aim, psi: h.lastPsi, V: s.V || V0, nYaw: n ? headingX(n, -1) : null, brush: +brush.toFixed(2), sideSpin: Math.round(q.side), inTop: inc.top, facePitch: rawPitch, need: sol && sol.pitch, top: q.top, speed: len(o.v), swing: sp, rawIn, errP: errP / D, hard, phone: !!n, ok: null }); if (h.shots.length > 400) h.shots.shift();
+    const ld = arc(b.p, o.v, o.w); if (!s.demo) h.shots.push({ sideIn: Math.round(inc.side), landX: +ld.x.toFixed(2), dt: s.dt, age: s.ageMs || 0, raw: s.raw, side, want: pl.side, sure: +(this.human.sure || 0).toFixed(2), held: this.human.side, sweep: Math.round(headingX([(s.V || V0)[0], 0, Math.min((s.V || V0)[2], -0.2)], -1) / D), centers: { ...this.human.sweep }, wrong, crisp, stretch: +stretch.toFixed(2), kind, aim, psi: h.lastPsi, V: s.V || V0, nYaw: n ? headingX(n, -1) : null, brush: +brush.toFixed(2), sideSpin: Math.round(q.side), inTop: inc.top, facePitch: rawPitch, need: sol && sol.pitch, top: q.top, speed: len(o.v), swing: sp, rawIn, errP: errP / D, hard, phone: !!n, ok: null }); if (h.shots.length > 400) h.shots.shift();
     this.launched(0, kind, side, { n: face, V: U }, { timing, timingMs: s.dt, errPitch: errP / D, assist: errP / D * A, aim, stretch, wrong, crisp, hard, swing: sp, needPitch: sol ? sol.pitch / D : null, live: !!s.V });
   }
 
