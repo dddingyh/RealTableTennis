@@ -1,5 +1,6 @@
 import { Sim, DEFAULTS } from './game/sim.js';
 import { STYLES, LEVELS, DRILLS, SHOT_CN } from './game/styles.js';
+import { PHYS } from './physics/ball.js';
 import { Tutor, LESSONS, diagnose, REASON } from './game/coach.js';
 import { qrot } from './physics/vec.js';
 import { View } from './view/scene.js';
@@ -9,8 +10,8 @@ import { sfx, unlock } from './audio/sfx.js';
 import { createRemoteHost, drawQR } from './net/host.js';
 
 const $ = (id) => document.getElementById(id), qs = new URLSearchParams(location.search), KEY = 'realtabletennis.lab.v1';
-const PRESET = { easy: [0.97, 0.6], std: [0.94, 0.68], adv: [0.86, 0.85], raw: [0, 0.7] };
-let cfg = { mode: 'match', style: 'looper', level: 1, assist: 0.94, ts: 0.68, spin: 'mix', fspeed: 0.4, drill: 'fhDrive', spread: 0.3, sway: 1, lesson: 'see', learned: {}, cue: true, art: 'real', bias: DEFAULTS.BIAS0 }; try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { /* */ }
+const PRESET = { easy: [0.97, 0.6, 0.95], std: [0.94, 0.68, 0.8], adv: [0.86, 0.85, 0.4], raw: [0, 0.7, 0] };          // face help, time, sidespin help
+let cfg = { mode: 'match', style: 'looper', level: 1, assist: 0.94, ts: 0.68, spin: 'mix', fspeed: 0.4, drill: 'fhDrive', spread: 0.3, sway: 1, spinx: 1, curve: 2.5, shelp: 0.8, stip: true, lesson: 'see', learned: {}, cue: true, art: 'real', bias: DEFAULTS.BIAS0 }; try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { /* */ }
 if (!STYLES[cfg.style]) cfg.style = 'looper';
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) { /* */ } };
 { const a = qs.get('art'); if (['real', 'anime', 'lab'].includes(a)) cfg.art = a; } if (!['real', 'anime', 'lab'].includes(cfg.art)) cfg.art = 'real';
@@ -19,8 +20,8 @@ const view = new View($('gl'), cfg.art, cfg.style, (l) => { const e = $('art-st'
 function newSim() {
   if (sim) keepShots(); const other = { looper: 'chopper', chopper: 'looper', speed: 'tricky', tricky: 'speed' }[cfg.style];
   const lesson = started && cfg.mode === 'teach' ? LESSONS.find((l) => l.id === cfg.lesson) || LESSONS[0] : null; if (tutor) teachLog.push(...tutor.log); tutor = null;
-  sim = new Sim({ mode: lesson ? 'feed' : started ? cfg.mode : 'match', seed: (Math.random() * 1e9) | 0, styles: [other, cfg.style], levels: [Math.max(2, cfg.level), cfg.level], hands: [hand, 'R'], feed: lesson ? {} : { spin: cfg.spin, speed: cfg.fspeed, drill: cfg.drill, spread: cfg.spread }, tuning: { ASSIST: lesson ? 0.75 : cfg.assist, timeScale: lesson ? lesson.ts : cfg.ts, BIAS0: cfg.bias } });
-  if (lesson) { tutor = new Tutor(sim, lesson.id); tutor.say(lesson.name, lesson.text); } view.show.cue = cfg.cue && !(lesson && lesson.type === 'quiz'); document.body.classList.toggle('teaching', !!lesson); $('teach').hidden = !lesson; teachUi();
+  sim = new Sim({ mode: lesson ? 'feed' : started ? cfg.mode : 'match', seed: (Math.random() * 1e9) | 0, styles: [other, cfg.style], levels: [Math.max(2, cfg.level), cfg.level], hands: [hand, 'R'], feed: lesson ? {} : { spin: cfg.spin, speed: cfg.fspeed, drill: cfg.drill, spread: cfg.spread }, tuning: { ASSIST: lesson ? 0.75 : cfg.assist, timeScale: lesson ? lesson.ts : cfg.ts, SPIN: lesson ? 1 : cfg.spinx, SIDE_HELP: lesson ? 0.2 : cfg.shelp, BIAS0: cfg.bias } });
+  if (lesson) { tutor = new Tutor(sim, lesson.id); tutor.say(lesson.name, lesson.text); } view.show.cue = cfg.cue && !(lesson && lesson.type === 'quiz'); view.show.side = lesson ? false : cfg.stip; document.body.classList.toggle('teaching', !!lesson); $('teach').hidden = !lesson; teachUi();
   view.setOpponent(STYLES[cfg.style].color, cfg.style); $('ideas').innerHTML = ''; $('why').textContent = ''; $('shot').innerHTML = ''; paintScore(); window.__lab = { sim, view, cfg, get host() { return host; }, get tutor() { return tutor; } };
 }
 function keepShots() { logServes = [...logServes, ...(sim.human.serves || [])].slice(-60); logShots.push(...sim.human.shots); if (logShots.length > 600) logShots = logShots.slice(-600); }
@@ -62,10 +63,13 @@ slider('level', 'level', (v) => LEVELS[v].name, () => { sim.P[1].level = LEVELS[
 slider('fspeed', 'fspeed', (v) => Math.round(v * 100) + '%', () => { sim.feedCfg.speed = cfg.fspeed; });
 slider('spread', 'spread', (v) => (v < 0.05 ? '固定' : Math.round(v * 100) + '%'), () => { sim.feedCfg.spread = cfg.spread; });
 slider('sway', 'sway', (v) => ['关', '轻', '标准', '强'][Math.round(v * 2)], () => { view.show.sway = cfg.sway; }); view.show.sway = cfg.sway;
+const SIDE_CM = 61;                                                  // measured: how far a strong sidespin ball (2700 rpm) goes astray if it is hit as usual and nothing is corrected
+function spinUi() { cfg.curve = Math.max(1, Math.min(3, cfg.curve)); PHYS.curve = cfg.curve; if (cfg.mode !== 'teach') { sim.K.SPIN = cfg.spinx; sim.K.SIDE_HELP = cfg.shelp; } view.show.side = cfg.stip; const cm = Math.round(SIDE_CM * (1 - cfg.shelp) * cfg.spinx); $('spin-t').textContent = `强侧旋照常打，球会偏约 ${cm} 厘米${cm > 45 ? '，靠边的球会出界' : cm < 8 ? '，基本不用管' : ''}。空中弧线约 ${Math.round(13 * cfg.curve * cfg.spinx)} 厘米${cfg.curve > 1 ? `，是真实的 ${cfg.curve} 倍` : '，和真实一样'}。`; }
+slider('spinx', 'spinx', (v) => Math.round(v * 100) + '%', () => spinUi()); slider('curve', 'curve', (v) => (v <= 1 ? '真实' : v + ' 倍'), () => spinUi()); const pH = slider('shelp', 'shelp', (v) => Math.round(v * 100) + '%', () => spinUi()); $('stip').checked = cfg.stip; $('stip').onchange = (e) => { cfg.stip = e.target.checked; save(); spinUi(); };
 const tune = () => { sim.K.ASSIST = cfg.assist; sim.K.timeScale = cfg.ts; paintPreset(); };
 const pA = slider('assist', 'assist', (v) => Math.round(v * 100) + '%', tune), pT = slider('ts', 'ts', (v) => Math.round(v * 100) + '%', tune);
 function paintPreset() { for (const b of $('preset').children) { const [a, t] = PRESET[b.dataset.v]; b.classList.toggle('on', Math.abs(a - cfg.assist) < 0.03 && Math.abs(t - cfg.ts) < 0.01); } }
-$('preset').onclick = (e) => { const p = PRESET[e.target.dataset.v]; if (!p) return; [cfg.assist, cfg.ts] = p; pA(); pT(); save(); tune(); e.target.blur(); };
+$('preset').onclick = (e) => { const p = PRESET[e.target.dataset.v]; if (!p) return; [cfg.assist, cfg.ts, cfg.shelp] = p; pA(); pT(); pH(); spinUi(); save(); tune(); e.target.blur(); };
 $('cue').checked = view.show.cue = cfg.cue; $('cue').onchange = (e) => { cfg.cue = view.show.cue = e.target.checked; save(); };
 $('toggle').onclick = () => { document.body.classList.toggle('noside'); view.resize(); };
 
@@ -78,7 +82,7 @@ const spinText = (t) => (Math.abs(t) < 400 ? '不转' : `${t > 0 ? '上旋' : '�
 const WHY = { net: '下网', out: '出界', own: '没过网', serve: '发球失误', winner: '得分' }, MISS = { early: ['挥早了', '等圈合拢再挥'], late: ['挥晚了', '再早一点'], reach: ['没够着', ''] };
 function onEvents() {
   for (const e of sim.drainEvents()) {
-    view.event(e, sim); if (tutor) { tutor.event(e); if (e.type !== 'bounce') teachUi(); }
+    view.event(e, sim); if (tutor) { tutor.event(e); view.show.side = tutor.L.type === 'side' && tutor.good < 3; if (e.type !== 'bounce') teachUi(); }
     if (e.type === 'hit') {
       sfx.racket(e.speed); { const k = Math.max(0, Math.min(1, (e.speed - 8) / 8)), q = view.project(e.pos); view.impact(e.pos, k); fx.hit(q[0], q[1], k); } if (Math.abs(e.top) > 2800) sfx.brush(); const me = e.by === 0 && sim.P[0].human;
       if (me && !sim.demo) {
@@ -150,7 +154,7 @@ $('i-mouse').onclick = () => begin(cfg.mode === 'demo' ? 'match' : cfg.mode); $(
 if (document.documentElement.hasAttribute('data-preview')) { $('i-qrbox').hidden = $('ph-go').hidden = true; $('i-mouse').classList.remove('ghost'); $('i-mouse').textContent = '用鼠标或手指打'; $('ph-msg').textContent = '这个预览页不能连手机球拍，部署到 GitHub Pages 后才能用。'; }
 // ------------------------------------------------------------------ loop
 if (innerWidth < 860) document.body.classList.add('noside');
-modeUi(); drillUi(); paintStyles(); paintPreset(); newSim(); paintStats(); new ResizeObserver(() => view.resize()).observe($('stage'));
+modeUi(); drillUi(); paintStyles(); paintPreset(); newSim(); spinUi(); paintStats(); new ResizeObserver(() => view.resize()).observe($('stage'));
 if (!document.documentElement.hasAttribute('data-preview')) connectPhone();
 let last = performance.now(), n = 0;
 function frame(t) { const dt = Math.min(0.05, Math.max(0, (t - last) / 1000)); last = t; if (started) sim.step(dt); onEvents(); faceGauge(); view.render(sim, dt); fx.draw(dt, cfg.art === 'anime'); if (++n % 10 === 0) { pushState(); paintStats(); if (sim.human.nBias > 4 && phoneLive()) { cfg.bias = Math.round(sim.human.bias); if (n % 600 === 0) save(); } } requestAnimationFrame(frame); }

@@ -4,7 +4,7 @@
 import { TABLE, BALL, NET_TOP } from '../config.js';
 
 export const PHYS = {
-  g: 9.81, rho: 1.2, cd: 0.42, magnus: 1.0, spinTau: 6,             // spin decays with time constant spinTau (s)
+  g: 9.81, rho: 1.2, cd: 0.42, magnus: 1.0, curve: 1, spinTau: 6,             // spin decays with time constant spinTau (s)
   eTable0: 0.94, eTable1: 0.018, eTableMin: 0.78, muTable: 0.25,    // restitution = e0 - e1 * |vn|
 };
 const A_M = Math.PI * BALL.radius * BALL.radius / BALL.mass;
@@ -20,7 +20,7 @@ export function stepFlight(s, dt) {
 }
 function accel(v, w) {
   const sp = Math.hypot(v[0], v[1], v[2]) || 1e-9, q = 0.5 * PHYS.rho * A_M * sp;
-  const cx = w[1] * v[2] - w[2] * v[1], cy = w[2] * v[0] - w[0] * v[2], cz = w[0] * v[1] - w[1] * v[0];   // w x v
+  const wy = w[1] * PHYS.curve, cx = wy * v[2] - w[2] * v[1], cy = w[2] * v[0] - w[0] * v[2], cz = w[0] * v[1] - wy * v[0];   // w x v ; curve > 1 exaggerates the sideways bend so that it can be seen (1 = real)
   const c = Math.hypot(cx, cy, cz);
   const W = Math.hypot(w[0], w[1], w[2]);
   let kl = 0;

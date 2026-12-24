@@ -37,7 +37,7 @@ export const LESSONS = [
   { id: 'see', group: '看懂', name: '认旋转', type: 'quiz', spins: ['top', 'back', 'none', 'left', 'right'], need: 6, ts: 0.42, text: '只看，不用打。看尾迹颜色、对手的挥拍方向和落台后的变化，然后在手机上选。' },
   { id: 'vsTop', group: '应对', name: '接上旋', type: 'face', spins: ['top'], need: 5, ts: 0.5, text: '上旋碰到球拍会往上弹。拍面往前压，往前迎，不要往上捞。' },
   { id: 'vsBack', group: '应对', name: '接下旋', type: 'face', spins: ['back'], need: 5, ts: 0.55, text: '下旋碰到球拍会往下掉。拍面抬起来一点，由下往上带。' },
-  { id: 'vsSide', group: '应对', name: '接侧旋', type: 'side', spins: ['right', 'left'], need: 6, ts: 0.5, demos: 2, text: '侧旋球在空中画出一张弓，碰拍后会往弓背那边弹。所以拍面要朝弓弦那边，往那边打。' },
+  { id: 'vsSide', group: '应对', name: '接侧旋', type: 'side', spins: ['right', 'left'], need: 6, ts: 0.5, demos: 2, text: '侧旋球在空中画出一张弓，碰拍后会往弓背那边弹。所以拍面要朝弓弦那边，往那边打。前三个有箭头提示，后面靠自己看。' },
   { id: 'mix', group: '应对', name: '混合应对', type: 'face', spins: ['top', 'back', 'none'], need: 6, ts: 0.55, blind: true, text: '不再告诉你是什么旋转。自己看尾迹和对手动作，调好拍面再打。' },
   { id: 'mkTop', group: '打出', name: '打上旋', type: 'make', spins: ['none'], goal: 'top', need: 4, ts: 0.55, text: '拍面往前压，由下往前上方摩擦球。目标：上旋 1800 转以上，并且上台。' },
   { id: 'mkBack', group: '打出', name: '打下旋', type: 'make', spins: ['none'], goal: 'back', need: 4, ts: 0.55, text: '拍面后仰，往前下方切球的底部。目标：下旋 1200 转以上，并且上台。' },

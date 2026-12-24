@@ -20,14 +20,14 @@ export function spinParts(v, w) {
 /** Fly ignoring the net until the ball comes down through table height. {x, z, t, clear (m above the tape), s}. Scalar copy of stepFlight: this runs ~10^4 times per AI decision. */
 export function arc(p, v, w, dt = 1 / 80) {
   let x = p[0], y = p[1], z = p[2], vx = v[0], vy = v[1], vz = v[2], wx = w[0], wy = w[1], wz = w[2], t = 0, clear = -1, above = y > PLANE;
-  const R = BALL.radius, A = 0.5 * PHYS.rho * Math.PI * R * R / BALL.mass, h = dt / 2, W0 = Math.hypot(wx, wy, wz), dec = 1 - dt / PHYS.spinTau, end = () => ({ p: [x, y, z], v: [vx, vy, vz], w: [wx, wy, wz] });
+  const R = BALL.radius, A = 0.5 * PHYS.rho * Math.PI * R * R / BALL.mass, h = dt / 2, W0 = Math.hypot(wx, wy, wz), dec = 1 - dt / PHYS.spinTau, cu = PHYS.curve, end = () => ({ p: [x, y, z], v: [vx, vy, vz], w: [wx, wy, wz] });
   let W = W0;
   while (t < 2.6) {
     const x0 = x, y0 = y, z0 = z;
     let sp = Math.sqrt(vx * vx + vy * vy + vz * vz) || 1e-9, kd = -A * PHYS.cd * sp, kl = W > 1e-3 ? PHYS.magnus * A * sp * (R / (2 * W * R + sp)) : 0;
-    const mx = vx + h * (kd * vx + kl * (wy * vz - wz * vy)), my = vy + h * (-PHYS.g + kd * vy + kl * (wz * vx - wx * vz)), mz = vz + h * (kd * vz + kl * (wx * vy - wy * vx));
+    const mx = vx + h * (kd * vx + kl * (cu * wy * vz - wz * vy)), my = vy + h * (-PHYS.g + kd * vy + kl * (wz * vx - wx * vz)), mz = vz + h * (kd * vz + kl * (wx * vy - cu * wy * vx));
     sp = Math.sqrt(mx * mx + my * my + mz * mz) || 1e-9; kd = -A * PHYS.cd * sp; kl = W > 1e-3 ? PHYS.magnus * A * sp * (R / (2 * W * R + sp)) : 0;
-    vx += dt * (kd * mx + kl * (wy * mz - wz * my)); vy += dt * (-PHYS.g + kd * my + kl * (wz * mx - wx * mz)); vz += dt * (kd * mz + kl * (wx * my - wy * mx));
+    vx += dt * (kd * mx + kl * (cu * wy * mz - wz * my)); vy += dt * (-PHYS.g + kd * my + kl * (wz * mx - wx * mz)); vz += dt * (kd * mz + kl * (wx * my - cu * wy * mx));
     x += mx * dt; y += my * dt; z += mz * dt; wx *= dec; wy *= dec; wz *= dec; W *= dec; t += dt;
     if (z0 * z <= 0 && z0 !== z) clear = y0 + (y - y0) * (z0 / (z0 - z)) - NET_TOP - R;
     if (y > PLANE) above = true;

@@ -265,7 +265,7 @@ export class Sim {
     if (this.phase === 'serve' && this.server === 0 && this.P[0].human) {
       const V = sw.V, sp = V ? len(V) : 9, up = V ? V[1] / (sp || 1) : 0, air = this.toss !== null && this.toss !== undefined, since = air ? this.tossT - this.toss : -1, log = (r) => { const q = (this.human.serves ||= []); q.push({ r, since: +since.toFixed(2), V, up: +up.toFixed(2) }); if (q.length > 60) q.shift(); };
       // Only a movement towards the table strikes the ball. The lift itself and the hand sinking back after it are no strokes (on a real phone they came as 1-2 m/s "swings" and made every serve limp).
-      const f = V ? -V[2] / (sp || 1) : 1, stroke = up < 0.6 && ((sp >= 1.5 && f > 0.3) || (sp > 3.5 && f > -0.15));
+      const f = V ? -V[2] / (sp || 1) : 1, stroke = up < 0.6 && ((sp >= 1.5 && f > 0.3) || (sp > 3.5 && f > -0.15) || (sp > 6 && f > -0.35));
       if (!air) { this.tossUp(); if ((this.toss ?? null) === null) return; if (!stroke) { log('toss'); return; } log('toss+hit'); this.armed = { sw, sp, dt: null }; return; }          // no lift seen: the ball is tossed all the same and this swing strikes it, unless a better timed one follows
       if (!stroke) { log(since < 0.3 ? 'lift' : 'recoil'); return; }
       const dt = (this.tossHit === null ? (since - TOSS.T) / this.K.timeScale / 0.85 : this.real - this.tossHit) * 1000 - (sw.ageMs || 0) - (V ? Math.min(80, h.bias) : 45); log('hit'); h.serves[h.serves.length - 1].dt = Math.round(dt);
@@ -386,10 +386,10 @@ export class Sim {
     const r = this.rng, k = cfg.speed ?? 0.5, d = this.drill, me = this.P[1]; let p, s, kind = 'drive'; const L = cfg.ball;
     if (L) { this.want = L.want; p = [0, 1.02, -1.8]; s = solveLaunch(p, L.x, L.z, L.sp, L.top, L.side, 1, { minClear: 0.06 }); kind = L.kind; }
     else if (d) {
-      const t = this.nextTarget(), [sp, top] = d.ball(k); p = [r.range(-0.1, 0.1), 1.02, -(d.home ? Math.min(d.home[1], 2.3) : 1.85) + 0.25]; s = solveLaunch(p, t.x, t.z, sp, top * (1 + r.range(-0.12, 0.12) * t.vary), 0, 1, { minClear: d.clear ?? 0.07, high: !!d.high }); kind = top < -500 ? 'push' : top > 2600 ? 'loop' : 'drive';
+      const t = this.nextTarget(), [sp, top] = d.ball(k); p = [r.range(-0.1, 0.1), 1.02, -(d.home ? Math.min(d.home[1], 2.3) : 1.85) + 0.25]; s = solveLaunch(p, t.x, t.z, sp, top * (1 + r.range(-0.12, 0.12) * t.vary) * (this.K.SPIN ?? 1), 0, 1, { minClear: d.clear ?? 0.07, high: !!d.high }); kind = top < -500 ? 'push' : top > 2600 ? 'loop' : 'drive';
     } else {
       this.want = null; const spin = cfg.spin === 'mix' ? r.pick(['top', 'back', 'flat', 'top', 'side']) : cfg.spin, top = { top: 1500 + 2200 * k, back: -1500 - 1200 * k, flat: 100, side: 1100 }[spin], sp = spin === 'back' ? 4.8 + 1.4 * k : 6 + 5 * k;
-      p = [r.range(-0.3, 0.3), 1.02, -1.75]; s = solveLaunch(p, cfg.x ?? r.range(-0.5, 0.5), r.range(0.8, 1.05), sp, top, spin === 'side' ? (r.chance(0.5) ? 1 : -1) * (1400 + 1400 * k) : 0, 1, { minClear: 0.07 });
+      p = [r.range(-0.3, 0.3), 1.02, -1.75]; s = solveLaunch(p, cfg.x ?? r.range(-0.5, 0.5), r.range(0.8, 1.05), sp, top * (this.K.SPIN ?? 1), (this.K.SPIN ?? 1) * (spin === 'side' ? (r.chance(0.5) ? 1 : -1) * (1400 + 1400 * k) : 0), 1, { minClear: 0.07 });
     }
     const n = unit(kind === 'push' ? [0, 0.55, 0.85] : kind === 'loop' ? [0, -0.35, 0.94] : [0, -0.05, 1]); me.x = me.tx = p[0] + 0.5; me.level = COACH;
     return { p, s, kind, n, show: kind === 'push' ? 'chop' : kind };

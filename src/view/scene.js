@@ -9,7 +9,7 @@ import { NetMotion } from './net.js';
 import { createArt, ART_CAMERA } from './art/index.js';
 
 const SIDE = new THREE.Color(0xc27bff);                                  // trail of a ball with much sidespin
-const CUE = { show: 0.55, start: 0.135, end: 0.034 };                    // real s before the contact, radius (m)
+const CUE = { show: 0.55, start: 0.135, end: 0.028 };                    // real s before the contact, radius (m)
 const V3 = (a) => new THREE.Vector3(a[0], a[1], a[2]);
 export const SPIN_COLOR = { top: 0xff8a3c, back: 0x43b7ff, flat: 0xf4f1e6 };
 const spinColor = (top, c = SPIN_COLOR) => (top > 700 ? c.top : top < -500 ? c.back : c.flat);
@@ -19,7 +19,7 @@ export class View {
   constructor(canvas, art = 'real', opponent = 'looper', onLoad = () => {}) {
     this.onLoad = onLoad;
     const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: true }); r.setPixelRatio(Math.min(2, devicePixelRatio)); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.cam = new THREE.PerspectiveCamera(40, 1, 0.05, 40); this.camPos = [0, 1.98, 4.25]; this.show = { cue: true, trail: true, sway: 1 }; this.pose = null; this.opponent = opponent; this.color = 0xd9483b;
+    this.cam = new THREE.PerspectiveCamera(40, 1, 0.05, 40); this.camPos = [0, 1.98, 4.25]; this.show = { cue: true, trail: true, sway: 1, side: true }; this.pose = null; this.opponent = opponent; this.color = 0xd9483b;
     this.rs = [0, 1].map(() => ({ p: null, v: [0, 0, 0], q: new THREE.Quaternion() })); this.rig = new CameraRig(); this.sparks = []; this.marks = [];
     this.build('lab'); this.setArt(art);
   }
@@ -37,7 +37,7 @@ export class View {
       this.room(); this.table(); this.ball = this.makeBall(); this.rackets = [this.makeRacket(true), this.makeRacket()]; this.body = this.makeBody(); s.add(this.body); this.shirt.color.set(this.color);
     } else { this.ball = this.art.ball; this.rackets = this.art.rackets; this.body = null; }
     s.traverse((o) => { if (o.userData.net) this.net = o.userData.net; }); this.pocket = 0;
-    s.add(this.ball, ...this.rackets); this.trail = this.makeTrail(); s.add(this.trail.mesh); this.cue = this.makeCue(); s.add(this.cue.g); this.resize();
+    s.add(this.ball, ...this.rackets); this.trail = this.makeTrail(); s.add(this.trail.mesh); this.cue = this.makeCue(); s.add(this.cue.g, this.cue.a); this.resize();
   }
   spinColor(top) { return spinColor(top, this.art ? this.art.spin : SPIN_COLOR); }
   /** Game events for the look only: moods, cheering. */
@@ -63,7 +63,7 @@ export class View {
   }
   makeBall() {                                                         // one orange half so that the spin can be seen
     const c = document.createElement('canvas'); c.width = 128; c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#fbf8ee'; x.fillRect(0, 0, 128, 64); x.fillStyle = '#f08a2c'; x.fillRect(0, 0, 30, 64); x.fillRect(64, 0, 30, 64);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.SphereGeometry(BALL.radius * 1.3, 24, 16), new THREE.MeshStandardMaterial({ map: t, roughness: 0.45, emissive: 0x8a8272, emissiveIntensity: 0.35 })); m.castShadow = true; m.visible = false; return m;
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.SphereGeometry(BALL.radius, 24, 16), new THREE.MeshStandardMaterial({ map: t, roughness: 0.45, emissive: 0x8a8272, emissiveIntensity: 0.35 })); m.castShadow = true; m.visible = false; return m;
   }
   makeRacket(own = false) {
     const g = new THREE.Group(), sh = new THREE.Shape(); sh.absellipse(0, 0.155, 0.076, 0.082, 0, Math.PI * 2); const ex = (d) => new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: false, curveSegments: 40 });
@@ -79,7 +79,7 @@ export class View {
   }
   makeTrail() { const N = 46, geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 6), 3)); geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(N * 8), 4)); const ix = []; for (let i = 0; i < N - 1; i++) ix.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2); geo.setIndex(ix); const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, side: THREE.DoubleSide, depthWrite: false })); mesh.frustumCulled = false; return { N, pts: [], mesh }; }
   makeCue() {                                                          // timing cue: ONE thin ring where the ball will be met. It closes to the size of the ball exactly when the racket should be there.
-    const m = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 72), new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0, side: THREE.DoubleSide, depthTest: false, depthWrite: false })); m.visible = false; m.renderOrder = 3; return { g: m };
+    const m = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 72), new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0, side: THREE.DoubleSide, depthTest: false, depthWrite: false })); m.visible = false; m.renderOrder = 3; const sh = new THREE.Shape([[0, 0.030], [0.075, 0.030], [0.075, 0.062], [0.150, 0], [0.075, -0.062], [0.075, -0.030], [0, -0.030]].map((q) => new THREE.Vector2(...q))), a = new THREE.Mesh(new THREE.ShapeGeometry(sh), new THREE.MeshBasicMaterial({ color: 0xc98bff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthTest: false, depthWrite: false })); a.visible = false; a.renderOrder = 3; return { g: m, a };
   }
   /** The ball ran into the net: it gives way there and carries the ball for a moment. */
   netHit(e) { if (!e.pos) return; this.net.hit(e.pos[0], e.pos[1] - TABLE.height, e.hit, e.cord); this.pocket = e.cord ? 0 : 0.35; }
@@ -170,12 +170,14 @@ export class View {
     // trail: short, thin and only of the present shot. The bright part is right behind the ball; it gets shorter as the ball comes close to you, where the ring is.
     const shot = sim.lastShot; if (shot !== T.shot) { T.shot = shot; T.pts.length = 0; } if (sim.netted) T.pts.splice(Math.max(0, T.pts.length - 4), 4);
     if (b && sim.phase !== 'serve' && this.show.trail) { const sp = spinParts(b.v, b.w), last = T.pts[0]; if (!last || Math.hypot(...sub(last.p, b.p)) > 0.03) { T.pts.unshift({ p: b.p.slice(), c: new THREE.Color(this.spinColor(sp.top)).lerp(SIDE, clamp((Math.abs(sp.side) - 1100) / 1300, 0, 1) * clamp(1.5 - Math.abs(sp.top) / 3000, 0.25, 1)) }); if (T.pts.length > T.N) T.pts.pop(); } } else if (T.pts.length) T.pts.pop();
-    const mine = b && sim.P[0].human && b.v[2] > 0, close = mine ? clamp((b.p[2] - 0.1) / 1.3, 0, 1) : 0, len = 0.95 - 0.60 * close, alpha = 0.42 - 0.22 * close;
+    const mine = b && sim.P[0].human && b.v[2] > 0, close = mine ? clamp((b.p[2] - 0.1) / 1.3, 0, 1) : 0, bend = shot && Math.abs(shot.side_) > 1000 ? 1 : 0, len = 0.95 - 0.60 * close + bend * 1.9, alpha = 0.42 - (bend ? 0.05 : 0.22) * close;          // a curving ball leaves a longer trail: the bend is what one has to see
     const P = T.mesh.geometry.attributes.position, C = T.mesh.geometry.attributes.color, cam = this.cam.position; let run = 0; for (let i = 0; i < T.N; i++) { const q = T.pts[Math.min(i, T.pts.length - 1)], nx = T.pts[Math.min(i + 1, T.pts.length - 1)], pv = i ? T.pts[Math.min(i - 1, T.pts.length - 1)] : null; if (q && pv) run += Math.hypot(...sub(q.p, pv.p)); const k = Math.max(0, 1 - run / len); let u = [0, 0, 0]; if (q && nx && q !== nx) u = mul(unit(cross(sub(q.p, nx.p), sub(q.p, [cam.x, cam.y, cam.z]))), 0.013 * k); const p = q ? q.p : [0, -5, 0]; P.setXYZ(2 * i, p[0] + u[0], p[1] + u[1], p[2] + u[2]); P.setXYZ(2 * i + 1, p[0] - u[0], p[1] - u[1], p[2] - u[2]); const c = q ? q.c : { r: 0, g: 0, b: 0 }, al = i < T.pts.length ? alpha * k * k : 0; C.setXYZW(2 * i, c.r, c.g, c.b, al); C.setXYZW(2 * i + 1, c.r, c.g, c.b, al); } P.needsUpdate = C.needsUpdate = true;
     this.net.update(sim.paused ? 0 : dt); if (this.pocket > 0) { this.pocket -= dt; if (b && Math.abs(b.p[2]) < 0.12) this.ball.position.z += this.net.at(b.p[0], b.p[1] - TABLE.height); }
     this.marks = this.marks.filter((m) => { m.t += dt; m.m.scale.setScalar(1 + m.t * 1.6); m.m.material.opacity = Math.max(0, 0.6 - m.t * 1.3); if (m.t < 0.46) return true; this.scene.remove(m.m); m.m.geometry.dispose(); m.m.material.dispose(); return false; });
     this.sparks = this.sparks.filter((f) => { f.t += dt; f.m.quaternion.copy(this.cam.quaternion); f.m.scale.setScalar(1 + f.t * (8 + 22 * f.k)); f.m.material.opacity = Math.max(0, (0.5 + 0.5 * f.k) * (1 - f.t * 5)); if (f.t < 0.2) return true; this.scene.remove(f.m); f.m.geometry.dispose(); f.m.material.dispose(); return false; });
     const pl = sim.plan, q = this.cue.g, u = pl && !pl.out && pl.to === 0 ? (pl.tIdeal - sim.time) / sim.K.timeScale : 9, on = this.show.cue && u < CUE.show && u > -0.10 && sim.P[0].human && !sim.human.pending && sim.phase === 'rally'; q.visible = on;
+    const sIn = sim.lastShot && sim.lastShot.by === 1 ? sim.lastShot.side_ : 0, ar = this.cue.a, tip = this.show.side && pl && !pl.out && pl.to === 0 && Math.abs(sIn) > 1000 && u < 0.95 && u > -0.05 && sim.P[0].human && !sim.demo && sim.phase === 'rally'; ar.visible = !!tip;          // sidespin: an arrow beside the ring says to which side to play
+    if (tip) { const d = Math.sign(sIn), C = V3(pl.ideal.p), R = new THREE.Vector3(1, 0, 0).applyQuaternion(this.cam.quaternion); ar.position.copy(C).addScaledVector(R, d * 0.17); ar.quaternion.copy(this.cam.quaternion); ar.scale.set(d, 1, 1); ar.material.opacity = clamp((0.95 - u) * 5, 0, 0.95); }
     if (on) { const k = Math.max(0, u) / CUE.show; q.position.set(...pl.ideal.p); q.quaternion.copy(this.cam.quaternion); q.scale.setScalar(CUE.end + (CUE.start - CUE.end) * k); q.material.opacity = clamp((1 - k) * 2.4, 0, 0.85) * (u < 0 ? 1 + u / 0.10 : 1); q.material.color.set(u < 0.045 ? 0x8dff9a : 0xffe08a); }
     this.guide(sim); const c = this.rig.update(sim, sim.paused ? 0 : dt, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : this.show.sway, { p: this.camPos, look: this.art ? ART_CAMERA.look : 1.0 }); this.demoK = (this.demoK || 0) + ((sim.demo ? 1 : 0) - (this.demoK || 0)) * (1 - Math.exp(-dt * 4.5)); if (sim.demo) { const q = this.demoC ? this.demoC.c : [0.2, 1, 1.5]; this.demoCam = sim.demo.view === 'top' ? { p: [0.05, 3.5, 2.75], at: [0.05, 0.8, 0.55] } : { p: [q[0] + 2.05, 1.28, q[2] + 0.75], at: [q[0] - 0.1, 0.98, q[2] - 0.28] }; }          // a lesson is shown from where it is best understood
     if (this.demoCam && this.demoK > 0.002) { const e = this.demoK * this.demoK * (3 - 2 * this.demoK); c.p = lerp3(c.p, this.demoCam.p, e); c.at = lerp3(c.at, this.demoCam.at, e); c.roll *= 1 - e; }

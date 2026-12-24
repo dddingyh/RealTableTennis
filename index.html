@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>乒乓实验室</title>
-<link rel="stylesheet" href="css/style.css?v=b6b6fd9d">
-<script type="importmap">{"imports":{"./src/audio/sfx.js":"./src/audio/sfx.js?v=b6b6fd9d","./src/config.js":"./src/config.js?v=b6b6fd9d","./src/controller/app.js":"./src/controller/app.js?v=b6b6fd9d","./src/controller/imu_sim.js":"./src/controller/imu_sim.js?v=b6b6fd9d","./src/controller/motion.js":"./src/controller/motion.js?v=b6b6fd9d","./src/game/ai.js":"./src/game/ai.js?v=b6b6fd9d","./src/game/coach.js":"./src/game/coach.js?v=b6b6fd9d","./src/game/rng.js":"./src/game/rng.js?v=b6b6fd9d","./src/game/sim.js":"./src/game/sim.js?v=b6b6fd9d","./src/game/styles.js":"./src/game/styles.js?v=b6b6fd9d","./src/input/desktop.js":"./src/input/desktop.js?v=b6b6fd9d","./src/main.js":"./src/main.js?v=b6b6fd9d","./src/net/client.js":"./src/net/client.js?v=b6b6fd9d","./src/net/host.js":"./src/net/host.js?v=b6b6fd9d","./src/net/protocol.js":"./src/net/protocol.js?v=b6b6fd9d","./src/net/transport.js":"./src/net/transport.js?v=b6b6fd9d","./src/physics/ball.js":"./src/physics/ball.js?v=b6b6fd9d","./src/physics/racket.js":"./src/physics/racket.js?v=b6b6fd9d","./src/physics/solve.js":"./src/physics/solve.js?v=b6b6fd9d","./src/physics/vec.js":"./src/physics/vec.js?v=b6b6fd9d","./src/ui/fx.js":"./src/ui/fx.js?v=b6b6fd9d","./src/view/art/arena.js":"./src/view/art/arena.js?v=b6b6fd9d","./src/view/art/film.js":"./src/view/art/film.js?v=b6b6fd9d","./src/view/art/human.js":"./src/view/art/human.js?v=b6b6fd9d","./src/view/art/index.js":"./src/view/art/index.js?v=b6b6fd9d","./src/view/art/kit.js":"./src/view/art/kit.js?v=b6b6fd9d","./src/view/art/places.js":"./src/view/art/places.js?v=b6b6fd9d","./src/view/art/stroke.js":"./src/view/art/stroke.js?v=b6b6fd9d","./src/view/camera.js":"./src/view/camera.js?v=b6b6fd9d","./src/view/net.js":"./src/view/net.js?v=b6b6fd9d","./src/view/scene.js":"./src/view/scene.js?v=b6b6fd9d","./vendor/three/extras.js":"./vendor/three/extras.js?v=b6b6fd9d","./vendor/three/three.module.min.js":"./vendor/three/three.module.min.js?v=b6b6fd9d"}}</script>
+<link rel="stylesheet" href="css/style.css?v=eb095f01">
+<script type="importmap">{"imports":{"./src/audio/sfx.js":"./src/audio/sfx.js?v=eb095f01","./src/config.js":"./src/config.js?v=eb095f01","./src/controller/app.js":"./src/controller/app.js?v=eb095f01","./src/controller/imu_sim.js":"./src/controller/imu_sim.js?v=eb095f01","./src/controller/motion.js":"./src/controller/motion.js?v=eb095f01","./src/game/ai.js":"./src/game/ai.js?v=eb095f01","./src/game/coach.js":"./src/game/coach.js?v=eb095f01","./src/game/rng.js":"./src/game/rng.js?v=eb095f01","./src/game/sim.js":"./src/game/sim.js?v=eb095f01","./src/game/styles.js":"./src/game/styles.js?v=eb095f01","./src/input/desktop.js":"./src/input/desktop.js?v=eb095f01","./src/main.js":"./src/main.js?v=eb095f01","./src/net/client.js":"./src/net/client.js?v=eb095f01","./src/net/host.js":"./src/net/host.js?v=eb095f01","./src/net/protocol.js":"./src/net/protocol.js?v=eb095f01","./src/net/transport.js":"./src/net/transport.js?v=eb095f01","./src/physics/ball.js":"./src/physics/ball.js?v=eb095f01","./src/physics/racket.js":"./src/physics/racket.js?v=eb095f01","./src/physics/solve.js":"./src/physics/solve.js?v=eb095f01","./src/physics/vec.js":"./src/physics/vec.js?v=eb095f01","./src/ui/fx.js":"./src/ui/fx.js?v=eb095f01","./src/view/art/arena.js":"./src/view/art/arena.js?v=eb095f01","./src/view/art/film.js":"./src/view/art/film.js?v=eb095f01","./src/view/art/human.js":"./src/view/art/human.js?v=eb095f01","./src/view/art/index.js":"./src/view/art/index.js?v=eb095f01","./src/view/art/kit.js":"./src/view/art/kit.js?v=eb095f01","./src/view/art/places.js":"./src/view/art/places.js?v=eb095f01","./src/view/art/stroke.js":"./src/view/art/stroke.js?v=eb095f01","./src/view/camera.js":"./src/view/camera.js?v=eb095f01","./src/view/net.js":"./src/view/net.js?v=eb095f01","./src/view/scene.js":"./src/view/scene.js?v=eb095f01","./vendor/three/extras.js":"./vendor/three/extras.js?v=eb095f01","./vendor/three/three.module.min.js":"./vendor/three/three.module.min.js?v=eb095f01"}}</script>
 </head>
 <body>
 <div id="stage">
@@ -49,6 +49,14 @@
     <label class="f"><span>镜头动感</span><input type="range" id="sway" min="0" max="1.5" step="0.5"><output id="sway-o"></output></label>
     <label class="c"><input type="checkbox" id="cue" checked>显示击球时机圈</label>
   </section>
+  <section>
+    <h2>旋转</h2>
+    <label class="f"><span>对手转速</span><input type="range" id="spinx" min="0.3" max="1.4" step="0.1"><output id="spinx-o"></output></label>
+    <label class="f"><span>侧旋弧度</span><input type="range" id="curve" min="1" max="3" step="0.5"><output id="curve-o"></output></label>
+    <label class="f"><span>自动修正</span><input type="range" id="shelp" min="0" max="1" step="0.05"><output id="shelp-o"></output></label>
+    <p id="spin-t"></p>
+    <label class="c"><input type="checkbox" id="stip">侧旋时标出该往哪边打</label>
+  </section>
   <section id="phone">
     <h2>手机球拍 <em id="ph-st"></em></h2>
     <div id="ph-body"><button id="ph-go" class="btn">连接手机</button><canvas id="qr" hidden></canvas><p id="ph-msg"></p></div>
@@ -60,6 +68,6 @@
   <div id="i-qrbox"><canvas id="i-qr"></canvas><div><p id="i-st">正在准备二维码…</p><p id="i-code"></p></div></div>
   <div class="go"><button id="i-mouse" class="btn ghost">不用手机，先用鼠标打</button><button id="i-demo" class="btn ghost">看 AI 对打</button></div>
 </div></div>
-<script type="module" src="src/main.js?v=b6b6fd9d"></script>
+<script type="module" src="src/main.js?v=eb095f01"></script>
 </body>
 </html>

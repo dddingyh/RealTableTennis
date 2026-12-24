@@ -36,3 +36,5 @@ body.teaching #score { left: auto; right: 110px; transform: none; } body.teachin
 body.teaching #incoming { display: none; }
 
 #t-again { margin-top: 10px; min-height: 36px; padding: 0 12px; border: 1.5px solid var(--line); border-radius: 9px; background: none; color: var(--ink); font: inherit; font-size: 14px; cursor: pointer; }
+
+#spin-t { color: var(--dim); font-size: 14px; line-height: 1.55; margin: 6px 0 10px; }

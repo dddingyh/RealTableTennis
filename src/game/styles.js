@@ -22,7 +22,7 @@ export const STYLES = Object.freeze({
   tricky: {
     name: '旋转变化', tag: '长短、侧旋、转与不转轮着来', color: 0x7a55c7, homeZ: 1.75, homeX: 0.05, rubber: { fh: 'inverted', bh: 'inverted' },
     contact: { rise: 0.02, peak: 0.06, fall: 0, deep: -0.1 }, risk: 0.46, fhPref: 0.15,
-    like: { loop: 0.02, power: -0.08, drive: -0.02, block: 0.05, push: 0.08, short: 0.14, chop: -0.25, lob: -0.1, flick: 0.08, smash: 0.05, sideloop: 0.14 },
+    like: { loop: 0.02, power: -0.08, drive: -0.02, block: 0.05, push: 0.08, short: 0.14, chop: -0.25, lob: -0.1, flick: 0.08, smash: 0.05, sideloop: 0.05 },
     serves: [['underShort', 2], ['sideUnder', 3], ['sideTop', 3], ['topLong', 1.5], ['noSpin', 2]], variety: 0.16,
   },
 });

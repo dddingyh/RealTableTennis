@@ -70,7 +70,7 @@ export function* decide(sim, i) {
           const r = zone === 'mid' ? { ...base, tx } : tryShot(c, rb, S, tx, dirZ, pace, lv, side, K, stretch, me, base.pIn); if (!r) continue;
           const press = pressure(sim, i, r, c), spin = spinClass(r.out.top), weak = mem.rate(zone, spin) - 0.2;
           let val = r.pIn * (0.35 + press * (0.5 + st.risk) * mem.gain) - (1 - r.pIn) * (1.75 - 0.6 * st.risk + 0.9 * (1 - Math.min(1, mem.gain)));
-          val += (st.like[kind] || 0) + (name === 'sideloop' ? st.like.sideloop || 0 : 0) + (st.contact[c.name] || 0) + weak * 0.55 * lv.pace;
+          val += (st.like[kind] || 0) + (name === 'sideloop' ? st.like.sideloop ?? -0.16 : 0) + (st.contact[c.name] || 0) + weak * 0.55 * lv.pace;
           if (name === 'lob' && stretch < 0.35) val -= 0.2;                        // lobbing is for emergencies
           if (side === 'fh') val += st.fhPref * 0.3; val -= stretch * 0.12;
           val -= (mem.used[name + zone] || 0) * (0.05 + (st.variety || 0));                              // do not become readable
@@ -121,7 +121,7 @@ export function* partner(sim, i, t) {
 /** Launch + racket movement + success chance for one idea. */
 const phi = (x) => { const t = 1 / (1 + 0.2316419 * Math.abs(x)), q = 0.3989423 * Math.exp(-x * x / 2) * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return x > 0 ? 1 - q : q; };
 function tryShot(c, rb, S, tx, dirZ, pace, lv, side, K, stretch, me, pHint = null) {
-  const high = c.p[1] > 1.12 ? 1.1 : 1, L = solveLaunch(c.p, tx, S.z * dirZ, S.sp * pace * high, S.top * pace, S.side * (tx >= 0 ? -1 : 1), dirZ, { minClear: S.clear, high: !!S.high });
+  const high = c.p[1] > 1.12 ? 1.1 : 1, L = solveLaunch(c.p, tx, S.z * dirZ, S.sp * pace * high, S.top * pace * (K.SPIN ?? 1), S.side * (tx >= 0 ? -1 : 1) * (K.SPIN ?? 1), dirZ, { minClear: S.clear, high: !!S.high });
   if (!L || !L.ok) return null;
   const inv = inverseImpact(c, L.v, L.w, rb), speed = len(inv.V), vmax = lv.racket * (side === 'fh' ? 1 : 0.85) * (1 - 0.3 * Math.min(1, stretch));
   if (speed > vmax) { const k = vmax / speed; inv.V = inv.V.map((v) => v * k); }
@@ -176,6 +176,6 @@ export function chooseServe(sim, i) {
   const zones = Object.entries(TARGETS).map(([z]) => [z, 0.5 + 2 * mem.rate(z, 'back')]), zone = rng.weighted(zones), k = sim.right(1 - i), tx = TARGETS[zone] * k * 0.85;
   const cfg = { underShort: [-3000, 0, 0.5, 0.1], sideUnder: [-1700, 2100, 0.72, 0.25], topLong: [2600, 0, 1.18, 1], sideTop: [1300, 2300, 0.95, 0.6], noSpin: [-150, 0, 0.55, 0.15] }[kind];
   const q = 0.55 + 0.45 * lv.pace, q0 = sim.servePos(i), p = [q0[0], q0[1] + 0.07, q0[2]], side = cfg[1] * (rng.chance(0.75) ? 1 : -1) * k;
-  const s = solveServe(p, tx, cfg[2], cfg[0] * q, side * q, dirZ, cfg[3] * lv.pace);
+  const s = solveServe(p, tx, cfg[2], cfg[0] * q * (sim.K.SPIN ?? 1), side * q * (sim.K.SPIN ?? 1), dirZ, cfg[3] * lv.pace);
   return s && { ...s, kind, zone, p, label: `发${SERVE_CN[kind]} → ${ZONE_CN[zone]}` };
 }
