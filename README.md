@@ -47,7 +47,7 @@ python3 -m http.server 8000
 ## 测试
 
 ```bash
-for t in physics motion play racket_path camera ai; do node tests/$t.test.mjs; done
+for t in physics motion play racket_path camera coach ai; do node tests/$t.test.mjs; done
 ```
 
 ```bash
@@ -60,6 +60,7 @@ node tests/e2e.mjs
 
 ```bash
 node tests/sensor_e2e.mjs
+node tests/teach_e2e.mjs            # 教学流程：手机答题、拍面指示、过关
 node tests/pose.mjs looper        # 对手的关节角度、球拍是否真的碰到球（speed / chopper / tricky 同理）
 ```
 

@@ -38,6 +38,9 @@ export function sanitize(m) {
     case 'diag': return { t: 'diag', hz: clamp(num(m.hz), 0, 1000), order: str(m.order), sign: num(m.sign), signDone: !!m.signDone, checks: num(m.checks), errXyz: num(m.errXyz), errZxy: num(m.errZxy), err0: num(m.err0), fixed: num(m.fixed), swings: num(m.swings) };
     case 'toss': return { t: 'toss', ts: num(m.ts) };
     case 'swingpre': return { t: 'swingpre', ts: num(m.ts) };
+    case 'opt': return { t: 'opt', n: clamp(Math.round(num(m.n)), 0, 9) };
+    case 'ask':         // host -> phone: a question with buttons (lessons); no options = take it away
+      return { t: 'ask', q: str(m.q, 40), opts: Array.isArray(m.opts) ? m.opts.slice(0, 6).map((o) => str(o, 24)) : [] };
     case 'btn': return ['pause', 'recenter'].includes(m.id) ? { t: 'btn', id: m.id, ts: num(m.ts) } : null;
     case 'pose':        // fused orientation, ~60 Hz on the unreliable channel
       if (!Array.isArray(m.q) || m.q.length !== 4 || !m.q.every(Number.isFinite) || Math.hypot(...m.q) < 0.5) return null;

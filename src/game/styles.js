@@ -50,5 +50,6 @@ export const DRILLS = Object.freeze({
   fhLift: { name: '正手拉下旋', side: 'fh', z: 1.08, ball: (k) => [4.8 + 1.4 * k, -1800 - 1500 * k], aim: 1500, clear: 0.05, tip: '来球是下旋，会往下掉。拍面比对拉时立一些，多往上摩擦。' },
   bhLift: { name: '反手拉下旋', side: 'bh', z: 1.05, ball: (k) => [4.8 + 1.4 * k, -1800 - 1500 * k], aim: 1300, clear: 0.05, tip: '反手起下旋。重心放低，拍面立起，往上带。' },
   push: { name: '对搓', side: null, rally: true, shot: 'push', z: 0.95, ball: (k) => [4.6 + 0.8 * k, -1500 - 900 * k], clear: 0.05, aim: -900, tip: '拍面后仰，向前下方切。陪练也搓回来。' },
+  serve: { name: '发球', serve: true, tip: '抬手把球抛起，等球落到胸口高度再往前挥。用力往前是急长球，往前下方切是下旋，横着擦是侧旋。' },
   smash: { name: '高球扣杀', side: 'fh', z: 0.95, ball: (k) => [5.6 + 1.2 * k, 300], high: true, clear: 0.3, tip: '等球到最高点附近，用力往前下方打。' },
 });

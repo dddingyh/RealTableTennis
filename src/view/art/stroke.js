@@ -1,6 +1,7 @@
 // How the opponent moves through a stroke, as a coach would draw it: ready - backswing - contact - follow-through - ready.
 // Positions are in the body frame [to the racket side, up, forward] in metres; only the contact is given by the simulation, in world space.
 // Palm direction: `yaw` 0 = palm to the front (forehand), 90 deg = palm to the free side (handshake), 180 deg = back of the hand to the front (backhand).
+import { TOSS } from '../../game/sim.js';
 import { clamp, lerp } from '../../physics/vec.js';
 
 const D = Math.PI / 180;
@@ -37,9 +38,9 @@ export function strokeAt(u, side, kind, c, n) {
 export function strokeGoal(sim, i) {
   const p = sim.P[i], r = sim.right(i), f = i ? 1 : -1, local = (q) => [(q[0] - p.x) * r, q[1], (q[2] - p.z) * f], dir = (n) => [n[0] * r, n[1], n[2] * f], st = p.stroke, id = p.idea;
   if (sim.phase === 'serve' && sim.server === i && sim.ball) {                 // side-on, ball on the free palm, racket behind; the arm draws back while the ball is up
-    const b = local(sim.serveSpot(i)), t = sim.tossClock ?? -1, back = t > 0 ? Math.sin(clamp(t / 0.62, 0, 1) * Math.PI) : 0;
-    const h = clamp((t - 0.42) / 0.18, 0, 1) ** 2, q = [b[0] + 0.10 + 0.14 * back, b[1] + 0.02 + 0.12 * back, b[2] - 0.14 - 0.16 * back];
-    return { p: [lerp(q[0], b[0], h), lerp(q[1], b[1] + 0.06, h), lerp(q[2], b[2], h)], yaw: 8 * D, pit: 20 * D, turn: lerp(0.75 + 0.15 * back, 0.4, h), elbow: 0.45, back: 0.26, side: 'fh', serve: true, palm: t > 0.10 ? null : [sim.ball.p[0], sim.ball.p[1] - 0.045, sim.ball.p[2]], key: 'serve' };
+    const b = local(sim.serveSpot(i)), t = sim.tossClock ?? -1, back = t > 0 ? Math.sin(clamp(t / TOSS.T, 0, 1) * Math.PI) : 0;
+    const h = clamp((t - TOSS.T + 0.18) / 0.18, 0, 1) ** 2, q = [b[0] + 0.10 + 0.14 * back, b[1] + 0.02 + 0.12 * back, b[2] - 0.14 - 0.16 * back];
+    return { p: [lerp(q[0], b[0], h), lerp(q[1], b[1] + TOSS.hit, h), lerp(q[2], b[2], h)], yaw: 8 * D, pit: 20 * D, turn: lerp(0.75 + 0.15 * back, 0.4, h), elbow: 0.45, back: 0.26, side: 'fh', serve: true, palm: t > 0.10 ? null : [sim.ball.p[0], sim.ball.p[1] - 0.045, sim.ball.p[2]], key: 'serve' };
   }
   if (id && id.r) { const g = strokeAt(sim.time - id.c.t, id.side, id.kind, local(id.c.p), dir(id.r.inv.n)); return { ...g, key: id }; }
   if (st && sim.time - st.t < TR) return { ...strokeAt(sim.time - st.t, st.side, st.kind === 'serve' ? 'drive' : st.kind, local(st.p), dir(st.n)), key: st, from: st, soft: st.kind === 'miss' };

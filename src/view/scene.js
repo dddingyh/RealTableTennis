@@ -3,10 +3,12 @@ import * as THREE from '../../vendor/three/three.module.min.js';
 import { TABLE, BALL } from '../config.js';
 import { unit, cross, dot, sub, mul, add, lerp3, clamp } from '../physics/vec.js';
 import { spinParts } from '../physics/solve.js';
+import { TOSS } from '../game/sim.js';
 import { CameraRig } from './camera.js';
 import { NetMotion } from './net.js';
 import { createArt, ART_CAMERA } from './art/index.js';
 
+const SIDE = new THREE.Color(0xc27bff);                                  // trail of a ball with much sidespin
 const CUE = { show: 0.55, start: 0.135, end: 0.034 };                    // real s before the contact, radius (m)
 const V3 = (a) => new THREE.Vector3(a[0], a[1], a[2]);
 export const SPIN_COLOR = { top: 0xff8a3c, back: 0x43b7ff, flat: 0xf4f1e6 };
@@ -96,7 +98,7 @@ export class View {
   racketGoal(sim, i) {
     const p = sim.P[i], r = sim.right(i), f = i ? 1 : -1, ready = { p: [p.x + r * 0.2, 1.0, p.z + f * 0.42], n: unit([0, 0.05, f]), side: 'bh' }, st = p.stroke, t = sim.time;
     if (sim.phase === 'serve' && sim.server === i && sim.ball) {              // racket waits behind and below the ball, draws back while it is in the air, meets it on the way down
-      const b = sim.servePos(i), t = sim.tossClock ?? -1, back = t > 0 ? Math.sin(clamp(t / 0.60, 0, 1) * Math.PI) : 0; return { p: [b[0] + r * (0.015 + 0.10 * back), b[1] - 0.02 - 0.05 * back, b[2] - f * (0.13 + 0.20 * back)], n: unit([0, 0.35, f]), side: 'fh', fast: 0.5, serve: true };
+      const b = sim.servePos(i), t = sim.tossClock ?? -1, back = t > 0 ? Math.sin(clamp(t / TOSS.T, 0, 1) * Math.PI) : 0; return { p: [b[0] + r * (0.015 + 0.10 * back), b[1] - 0.02 - 0.05 * back, b[2] - f * (0.13 + 0.20 * back)], n: unit([0, 0.35, f]), side: 'fh', fast: 0.5, serve: true };
     }
     const miss = p.human && st && st.kind === 'miss' ? t - st.t : 9;           // a swing at the air is played on the spot: it must never pull the racket to the far-away ball
     const next = p.human && sim.plan && !sim.plan.out && sim.plan.to === i;     // the next ball is already coming: cut the recovery short
@@ -147,7 +149,7 @@ export class View {
     if (b) { this.ball.position.set(...b.p); const w = Math.hypot(...b.w), a = Math.min(w * dt * sim.K.timeScale * 0.12, 0.6); if (w > 1) this.ball.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(V3(b.w).normalize(), a)); }
     // trail: short, thin and only of the present shot. The bright part is right behind the ball; it gets shorter as the ball comes close to you, where the ring is.
     const shot = sim.lastShot; if (shot !== T.shot) { T.shot = shot; T.pts.length = 0; } if (sim.netted) T.pts.splice(Math.max(0, T.pts.length - 4), 4);
-    if (b && sim.phase !== 'serve' && this.show.trail) { const sp = spinParts(b.v, b.w), last = T.pts[0]; if (!last || Math.hypot(...sub(last.p, b.p)) > 0.03) { T.pts.unshift({ p: b.p.slice(), c: new THREE.Color(this.spinColor(sp.top)) }); if (T.pts.length > T.N) T.pts.pop(); } } else if (T.pts.length) T.pts.pop();
+    if (b && sim.phase !== 'serve' && this.show.trail) { const sp = spinParts(b.v, b.w), last = T.pts[0]; if (!last || Math.hypot(...sub(last.p, b.p)) > 0.03) { T.pts.unshift({ p: b.p.slice(), c: new THREE.Color(this.spinColor(sp.top)).lerp(SIDE, clamp((Math.abs(sp.side) - 1100) / 1300, 0, 1) * clamp(1.5 - Math.abs(sp.top) / 3000, 0.25, 1)) }); if (T.pts.length > T.N) T.pts.pop(); } } else if (T.pts.length) T.pts.pop();
     const mine = b && sim.P[0].human && b.v[2] > 0, close = mine ? clamp((b.p[2] - 0.1) / 1.3, 0, 1) : 0, len = 0.95 - 0.60 * close, alpha = 0.42 - 0.22 * close;
     const P = T.mesh.geometry.attributes.position, C = T.mesh.geometry.attributes.color, cam = this.cam.position; let run = 0; for (let i = 0; i < T.N; i++) { const q = T.pts[Math.min(i, T.pts.length - 1)], nx = T.pts[Math.min(i + 1, T.pts.length - 1)], pv = i ? T.pts[Math.min(i - 1, T.pts.length - 1)] : null; if (q && pv) run += Math.hypot(...sub(q.p, pv.p)); const k = Math.max(0, 1 - run / len); let u = [0, 0, 0]; if (q && nx && q !== nx) u = mul(unit(cross(sub(q.p, nx.p), sub(q.p, [cam.x, cam.y, cam.z]))), 0.013 * k); const p = q ? q.p : [0, -5, 0]; P.setXYZ(2 * i, p[0] + u[0], p[1] + u[1], p[2] + u[2]); P.setXYZ(2 * i + 1, p[0] - u[0], p[1] - u[1], p[2] - u[2]); const c = q ? q.c : { r: 0, g: 0, b: 0 }, al = i < T.pts.length ? alpha * k * k : 0; C.setXYZW(2 * i, c.r, c.g, c.b, al); C.setXYZW(2 * i + 1, c.r, c.g, c.b, al); } P.needsUpdate = C.needsUpdate = true;
     this.net.update(sim.paused ? 0 : dt); if (this.pocket > 0) { this.pocket -= dt; if (b && Math.abs(b.p[2]) < 0.12) this.ball.position.z += this.net.at(b.p[0], b.p[1] - TABLE.height); }

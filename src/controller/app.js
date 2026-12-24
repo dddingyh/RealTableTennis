@@ -36,7 +36,8 @@ function connect() {
     onStatus: (st) => { const ok = st.state === 'connected'; $('conn').className = 'pill' + (ok ? ' ok' : ''); $('conn').textContent = ok ? `已连接${st.rttMs != null ? ' ' + st.rttMs + 'ms' : ''}` : st.message || '连接中'; if (!S.playing) $('hint').textContent = ok ? '已连上电脑' : st.message || '连接中…'; },
     onMessage: (m) => {
       if (m.t === 'fb') feedback(m);
-      else if (m.t === 'state') { $('score').textContent = `${m.you} : ${m.ai}`; S.paused = m.paused; $('pause').textContent = m.paused ? '继续' : '暂停'; if (m.phase === 'serve' && m.youServe && S.phase !== 'serve') { $('card').className = ''; $('fb').textContent = '你发球'; $('sub').innerHTML = '① 球拍往上一抬，把球抛起<br>② 往前挥，打出去'; } S.phase = m.phase; S.youServe = m.youServe; }
+      else if (m.t === 'state') { $('score').textContent = `${m.you} : ${m.ai}`; S.paused = m.paused; $('pause').textContent = m.paused ? '继续' : '暂停'; if (m.phase === 'serve' && m.youServe && S.phase !== 'serve') { $('card').className = ''; $('fb').textContent = '你发球'; $('sub').innerHTML = '① 球拍往上一抬，把球抛起<br>② 球落到胸口高度时，往前挥'; } S.phase = m.phase; S.youServe = m.youServe; }
+      else if (m.t === 'ask') { $('ask').hidden = !m.opts.length; $('ask-q').textContent = m.q; $('ask-o').replaceChildren(...m.opts.map((o, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = o; b.onclick = () => { $('ask').hidden = true; audio(); send({ t: 'opt', n: i }); }; return b; })); }
       else if (m.t === 'res') buzz(m.won ? [40, 60, 40] : 120);
     } });
 }
@@ -61,7 +62,7 @@ function feed(s) {
   if (s.t - S.poseT > 15) { S.poseT = s.t; send({ t: 'pose', q: l.q.map((v) => +v.toFixed(4)), side: S.grip === 'shake' ? l.side : null, sp: +l.sp.toFixed(2), ts: s.t + S.off }, { unreliable: true }); }
   if (S.samples % 6 === 0) {                                  // what the game thinks you are holding right now: forehand / backhand side, face angle
     const f = (l.n[2] < 0 ? 1 : -1) * elevation(l.n) * 57.3, side = S.grip === 'shake' && l.side; if (side) S.sideNow = (side === 'R') === (S.hand === 'R') ? '正手' : '反手';
-    $('side').textContent = S.grip === 'shake' ? S.sideNow || '—' : '直拍'; $('face-t').textContent = f < -12 ? '拍面前倾，适合拉上旋' : f > 12 ? '拍面后仰，适合搓下旋' : '拍面直立';
+    $('side').textContent = S.grip === 'shake' ? S.sideNow || '—' : '直拍'; $('face-t').textContent = f < -6 ? `前压 ${Math.round(-f)}°` : f > 6 ? `后仰 ${Math.round(f)}°` : '拍面直立';
   }
 }
 // sensor diagnostics travel with the copied data, so that a problem on a particular phone can be seen without having that phone

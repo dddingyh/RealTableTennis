@@ -72,7 +72,7 @@ export function createMotion(opts = {}) {
     return null;
   }
   function detect(ev) {
-    const sv = api.serve, m = (sv ? last.fwd > -0.2 && last.V[1] < 0.8 * last.sp : last.fwd > C.fwdMin || (last.fwd > -0.2 && last.sp > C.wide && Math.hypot(last.V[0], last.V[2]) > 0.7 * last.sp)) ? last.sp : 0, t = last.t, min = sv ? 1.05 : C.min;          // serving: sideways and soft swings count too
+    const sv = api.serve, m = (sv && last.V[1] > 0.6 * last.sp ? false : last.fwd > C.fwdMin || (last.fwd > -0.2 && last.sp > C.wide && Math.hypot(last.V[0], last.V[2]) > 0.7 * last.sp)) ? last.sp : 0, t = last.t, min = sv ? 1.2 : C.min;          // serving: a softer swing counts too, but neither the lift nor the hand sinking back after it
     if (st === 'cool' && (t >= coolUntil || (weak && t > coolUntil - C.cool + 40 && dot(last.V, weak) < 0))) { st = 'idle'; weak = null; }          // after a sideways take-back the real stroke follows at once: be ready for it
     if (st === 'idle') { if (last.sp > C.min && last.fwd < -0.3) last.wasBack = true; if (m > C.start) { st = 'on'; t0 = t; pre = false; pk = null; } }
     if (st !== 'on') return;

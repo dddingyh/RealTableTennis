@@ -1,0 +1,23 @@
+// The lessons about spin: the right answer passes, the wrong one does not, and what the lessons tell the player is what the engine really wants. Also the real serves and the reasons for lost balls.
+import { Sim, TOSS } from '../src/game/sim.js'; import { Tutor, LESSONS, FACE, diagnose } from '../src/game/coach.js'; import { fromAngles } from '../src/physics/vec.js';
+let bad = 0; const ok = (c, m) => { console.log((c ? '  ok   ' : '  FAIL ') + m); if (!c) bad++; }, D = Math.PI / 180;
+function run(id, player, max = 24) {
+  const L = LESSONS.find((l) => l.id === id), s = new Sim({ mode: 'feed', seed: 2, feed: {}, tuning: { ASSIST: 0.75, timeScale: L.ts } }), t = new Tutor(s, id), need = {}; let q = -1; s.human.bias = 0;
+  for (let i = 0; i < 120 * 600 && !t.done && t.tries < max; i++) {
+    s.step(1 / 120); const pl = s.plan; if (t.ask) t.answer(player.answer ? player.answer(t) : t.cur);
+    if (L.type === 'serve') { if (s.phase === 'serve') { if (s.toss === null && s.tossT > 0.4) s.tossUp(); if (s.toss !== null && !s.armed && s.tossT - s.toss > TOSS.T - 0.03) s.swing(player.serve(t.task)); } }
+    else if (player.stroke && pl && !pl.out && pl.to === 0 && s.phase === 'rally' && s.time >= pl.tIdeal - 0.005 && q !== pl.tIdeal) { q = pl.tIdeal; s.human.bias = 0; s.swing(player.stroke(t.cur, pl.side)); }
+    for (const e of s.drainEvents()) { t.event(e); if (e.type === 'hit' && e.by === 0 && e.needPitch != null) (need[t.cur] ??= []).push(e.needPitch); }
+  } return { t, need };
+}
+const stroke = (face, up = 0.25, sp = 6, diff = 0) => ({ stroke: (spin, side) => { const g = side === 'fh' ? -1 : 1, a = g * 45 * D, h = Math.sqrt(1 - up * up); return { V: [Math.sin(a) * h * sp, up * sp, -Math.cos(a) * h * sp], n: fromAngles((typeof face === 'function' ? face(spin) : face) * D, g * (45 - diff) * D, -1), ageMs: 0 }; } });
+const pass = (name, id, good, wrong) => { const a = run(id, good), b = run(id, wrong, 12); ok(a.t.done && !b.t.done, `${name}：做对的 ${a.t.tries} 次过关，做错的 ${b.t.tries} 次只对 ${b.t.good}`); };
+pass('认旋转', 'see', {}, { answer: () => 'top' }); pass('接上旋', 'vsTop', stroke(-20), stroke(15)); pass('接下旋', 'vsBack', stroke(14), stroke(-20)); pass('混合应对', 'mix', stroke((s) => (s === 'back' ? 14 : -20)), stroke(-20));
+pass('打上旋', 'mkTop', stroke(-30, 0.45, 6), stroke(0, 0, 6)); pass('打下旋', 'mkBack', stroke(40, -0.45, 5), stroke(0, 0, 5)); pass('打侧旋', 'mkSide', stroke(-15, 0.1, 6, 45), stroke(-15, 0.1, 6, 8));
+const sv = { serve: (t) => (t === 'fast' ? { V: [1.5, 0.3, -6], n: [0, -0.1, -0.99], ageMs: 0 } : t === 'back' ? { V: [1, -3, -4], n: [0, 0.4, -0.9], ageMs: 0 } : { V: [5, 0, -3.5], n: [0, 0, -1], ageMs: 0 }) }; pass('发球', 'serve', sv, { serve: () => ({ V: [0, 0, -1.8], n: [0, 0, -1], ageMs: 0 }) });
+for (const [id, spin] of [['vsTop', 'top'], ['vsBack', 'back']]) { const a = []; for (const up of [0, 0.25, 0.45]) for (const v of [4, 7]) a.push(...run(id, stroke(0, up, v), 6).need[spin]); ok(a.every((x) => x >= FACE[spin][0] && x <= FACE[spin][1]), `教的角度和引擎一致：${spin === 'top' ? '上旋' : '下旋'}需要 ${Math.min(...a).toFixed(0)}° 到 ${Math.max(...a).toFixed(0)}°，提示范围 ${FACE[spin].join(' 到 ')}°`); }
+{ // serve gestures measured on a real phone: the lift, the hand sinking back, then the stroke
+  const go = (list) => { const s = new Sim({ seed: 3, tuning: { timeScale: 0.85 } }); s.human.bias = 60; for (let i = 0; i < 900 && !(s.phase === 'serve' && s.tossT > 0.5); i++) s.step(1 / 120); s.tossUp(); const t0 = s.real; let k = 0, h = null, pre = false; for (let i = 0; i < 400 && !h; i++) { const t = s.real - t0; if (list[k] && list[k][2] && !pre && t >= list[k][0] - 0.05) { pre = true; s.swingPre(); } if (list[k] && t >= list[k][0]) s.swing({ V: list[k++][1], n: [0, -0.1, -0.99], ageMs: 35 }); s.step(1 / 120); h = s.drainEvents().find((e) => e.type === 'hit'); } return h; };
+  const hitAt = TOSS.T / 0.85 + 0.095, h = go([[0.05, [1.1, 2.4, -1.4]], [0.48, [-0.97, -1.85, 0.1]], [hitAt, [1.3, -0.2, -4.6], 1]]), none = go([[0.05, [1.1, 2.4, -1.4]], [0.48, [-0.97, -1.85, 0.1]], [0.7, [-0.6, -1, 0.02]]]); ok(h && h.speed * 3.6 > 25 && h.timing === 'perfect' && !none, `发球：手往下收不算击球，随后的前挥发出 ${h ? (h.speed * 3.6).toFixed(0) : 0} km/h；只收手就不会软绵绵发出去`); ok(TOSS.v ** 2 / 19.62 > 0.7, `抛球高度 ${(TOSS.v ** 2 / 19.62 * 100).toFixed(0)} cm`); }
+const base = { stretch: 0, inTop: 3000, top: 1500, errP: 0, phone: true, dt: 0, hard: 0.3, speed: 12 }; ok(diagnose({ ...base, errP: 25 }, 'out').id === 'open' && diagnose({ ...base, stretch: 0.9 }, 'out').id === 'reach' && diagnose({ ...base, inTop: -1500, errP: -30 }, 'net').id === 'closed' && diagnose({ ...base, dt: -130 }, 'net').id === 'early', '丢球原因：拍面、跑位、时机分得清');
+console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);
