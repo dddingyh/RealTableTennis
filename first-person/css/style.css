@@ -38,3 +38,6 @@ body.teaching #incoming { display: none; }
 #t-again { margin-top: 10px; min-height: 36px; padding: 0 12px; border: 1.5px solid var(--line); border-radius: 9px; background: none; color: var(--ink); font: inherit; font-size: 14px; cursor: pointer; }
 
 #spin-t { color: var(--dim); font-size: 14px; line-height: 1.55; margin: 6px 0 10px; }
+
+#i-code small { display: block; font-size: 14px; line-height: 1.5; letter-spacing: 0; font-weight: 400; color: var(--dim); } #i-code b { display: block; font-size: 46px; line-height: 1.25; letter-spacing: .14em; font-variant-numeric: tabular-nums; }
+#as-racket { display: block; margin: 14px 0; padding: 18px; border-radius: 14px; background: #ffd35c; color: #24110e; font-size: 20px; font-weight: 700; text-align: center; text-decoration: none; }

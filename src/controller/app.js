@@ -9,8 +9,8 @@ import { elevation } from '../physics/vec.js';
 const $ = (id) => document.getElementById(id), qs = new URLSearchParams(location.search), SIM = qs.get('sim') === '1', LOCAL = qs.get('local') === '1', KEY = 'realtabletennis.ctl.v1';
 const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 let store = {}; try { store = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { /* private mode */ }
-const S = { hand: store.hand || 'R', grip: store.grip || 'shake', room: normalizeRoomCode(qs.get('room')), playing: false, samples: 0, swings: 0, off: 0, sign: IOS ? -1 : 1, signVotes: 0, poseT: 0, paused: false };
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ hand: S.hand, grip: S.grip })); } catch (e) { /* */ } };
+const S = { hand: store.hand || 'R', grip: store.grip || 'shake', room: normalizeRoomCode(qs.get('room')) || (LOCAL ? null : normalizeRoomCode(store.room)), playing: false, samples: 0, swings: 0, off: 0, sign: IOS ? -1 : 1, signVotes: 0, poseT: 0, paused: false };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ hand: S.hand, grip: S.grip, room: S.room })); } catch (e) { /* */ } };
 const motion = createMotion({ accSign: SIM ? 1 : S.sign }); let client = null, sim = null;
 window.__ctl = { S, motion, get sim() { return sim; } };
 
@@ -20,7 +20,6 @@ for (const [id, k] of [['seg-hand', 'hand'], ['seg-grip', 'grip']]) {
   const paint = () => { for (const b of $(id).children) { b.classList.toggle('on', b.dataset.v === S[k]); b.setAttribute('aria-pressed', b.dataset.v === S[k]); } if (k === 'grip') $('grip-t').textContent = S.grip === 'pen' ? '直拍：像拿笔一样捏住手机下端，顶端（拍头）朝下。' : '横拍：像握手一样攥住手机下端，顶端是拍头。不懂球就选这个。'; }; paint();
   $(id).onclick = (e) => { const b = e.target.closest('[data-v]'), v = b && b.dataset.v; if (v) { S[k] = v; save(); paint(); hello(); } };
 }
-if (S.room) $('room-row').style.display = 'none';
 
 // ---- sound: the hit is heard from the "racket" in your hand
 let ac = null; const audio = () => { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume(); } catch (e) { /* */ } };
@@ -82,11 +81,16 @@ function startSim() {
   setInterval(() => { const n = performance.now(), d = Math.min(120, n - last); last = n; S.off = n - sim.t - d; for (const s of sim.advance(d)) feed(s); }, 12);
   window.addEventListener('keydown', (e) => { const k = STROKES[+e.key - 1]; if (k) sim.swing(k); });
 }
+// four digits, remembered: opening the page again is enough, and another number can be typed at any time
+const roomIn = $('room'); roomIn.value = S.room || ''; if (S.room) save();
+roomIn.oninput = () => { const c = normalizeRoomCode(roomIn.value); if (!c) { if (S.room && client) { client.close(); client = null; } S.room = null; $('hint').textContent = roomIn.value ? '号码是 4 位数字' : ''; return; } if (c === S.room && client) return; S.room = c; save(); if (client) client.close(); client = null; connect(); roomIn.blur(); };
+if (S.room) connect();
+$('swap').onclick = $('swap2').onclick = () => { S.playing = false; if (client) client.close(); client = null; S.room = null; show('s-intro'); roomIn.value = ''; $('hint').textContent = '输入电脑上显示的 4 位数字'; roomIn.focus(); };
 $('start').onclick = async () => {
   audio(); const h = $('hint'); let p = null, o = null;
   if (!SIM) { try { p = DeviceMotionEvent.requestPermission ? DeviceMotionEvent.requestPermission() : null; } catch (e) { /* no sensor API */ } try { o = DeviceOrientationEvent.requestPermission ? DeviceOrientationEvent.requestPermission() : null; } catch (e) { /* */ } }
-  if (!S.room) { S.room = normalizeRoomCode($('room').value); if (!S.room) { h.textContent = '请输入电脑画面上的 6 位房间号'; return; } }
-  try { if (p && (await p) !== 'granted') throw 0; } catch (e) { h.textContent = '没有动作感应权限。请关闭此页重新扫码，并在弹窗里选“允许”。'; return; }
+  if (!S.room) { S.room = normalizeRoomCode($('room').value); if (!S.room) { h.textContent = '请输入电脑画面上的 4 位数字'; roomIn.focus(); return; } save(); }
+  try { if (p && (await p) !== 'granted') throw 0; } catch (e) { h.textContent = '没有动作感应权限。请刷新此页，并在弹窗里选“允许”。'; return; }
   try { await o; } catch (e) { /* optional */ }
   if (!client) connect();
   if (SIM) { if (!sim) startSim(); } else { window.addEventListener('devicemotion', onMotion); window.addEventListener('deviceorientation', onOrient); }

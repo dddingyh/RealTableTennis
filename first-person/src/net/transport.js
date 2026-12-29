@@ -22,6 +22,7 @@ export function loadScript(url, globalName) {
 export const loadPeerJs = () => loadScript(new URL('../../../vendor/peerjs.min.js', import.meta.url).href, 'Peer');
 export const loadQrCode = () => loadScript(new URL('../../../vendor/qrcode.js', import.meta.url).href, 'qrcode');
 
+const deviceId = () => { const k = 'realtabletennis.device'; try { let v = localStorage.getItem(k); if (!v) localStorage.setItem(k, v = Math.random().toString(36).slice(2, 12)); return v; } catch (e) { return deviceId.v ||= Math.random().toString(36).slice(2, 12); } };
 export const peerIdFor = (room) => PEER_ID_PREFIX + room;
 
 // ICE servers. PeerJS's default list only has Google STUN, which is unreachable from mainland China;
@@ -131,10 +132,12 @@ export class PeerHostLink {
       });
     }
     conn.on('open', () => {
+      const dev = conn.metadata && conn.metadata.dev, busy = this.main && this.main.open && this.main !== conn && this.dev !== dev && Date.now() - (this.lastRx || 0) < 4000; if (busy) { try { conn.send({ t: 'busy' }); } catch (e) { /* */ } setTimeout(() => { try { conn.close(); } catch (e) { /* */ } }, 300); return; }          // someone else typed the same number: the phone that is playing stays
+      if (ch !== 'tilt') this.dev = dev;
       if (ch === 'tilt') { this.tilt = conn; }
       else { if (this.main && this.main !== conn) { try { this.main.close(); } catch (e) { /* */ } } this.main = conn; this.onStatus('connected'); }
     });
-    conn.on('data', (d) => { try { this.onMessage(typeof d === 'string' ? JSON.parse(d) : d); } catch (e) { /* ignore */ } });
+    conn.on('data', (d) => { if (conn !== this.main && conn !== this.tilt) return; this.lastRx = Date.now(); try { this.onMessage(typeof d === 'string' ? JSON.parse(d) : d); } catch (e) { /* ignore */ } });
     conn.on('close', () => {
       if (conn === this.tilt) this.tilt = null;
       if (conn === this.main) { this.main = null; this.onStatus('waiting', { reason: 'closed' }); }
@@ -173,7 +176,7 @@ export class PeerClientLink {
     if (this.closed || !this.peer || this.peer.destroyed || !this.peer.open) return;
     const hostId = peerIdFor(this.room);
     try { this.main && this.main.close(); this.tilt && this.tilt.close(); } catch (e) { /* */ }
-    const main = this.main = this.peer.connect(hostId, { reliable: true, serialization: 'json', metadata: { ch: 'main' } });
+    const main = this.main = this.peer.connect(hostId, { reliable: true, serialization: 'json', metadata: { ch: 'main', dev: deviceId() } });
     clearTimeout(this.openTimer);
     let ice = 'new';
     watchIce(main, (st, cn) => { ice = st; if (main === this.main && !main.open) this.onStatus('connecting', { message: '点对点连接：' + cn + (st === 'failed' ? '（网络限制，见说明文档）' : '') }); });
@@ -181,10 +184,10 @@ export class PeerClientLink {
     main.on('open', () => {
       clearTimeout(this.openTimer); this.attempt = 0;
       this.onStatus('connected');
-      const t = this.tilt = this.peer.connect(hostId, { reliable: false, serialization: 'json', metadata: { ch: 'tilt' } });
+      const t = this.tilt = this.peer.connect(hostId, { reliable: false, serialization: 'json', metadata: { ch: 'tilt', dev: deviceId() } });
       t.on('close', () => { if (this.tilt === t) this.tilt = null; });
     });
-    main.on('data', (d) => { try { this.onMessage(typeof d === 'string' ? JSON.parse(d) : d); } catch (e) { /* */ } });
+    main.on('data', (d) => { if (d && d.t === 'busy') { this.onStatus('error', { message: '这台电脑正连着另一部手机，或者号码输错了', transient: true }); return; } try { this.onMessage(typeof d === 'string' ? JSON.parse(d) : d); } catch (e) { /* */ } });
     main.on('close', () => { if (main === this.main && !this.closed) { this.onStatus('reconnecting', { message: '连接断开，重连中…', transient: true }); this._retry(() => this._connect()); } });
     main.on('error', () => { /* close follows */ });
   }

@@ -142,8 +142,8 @@ function onPhone(m) {
 function connectPhone() {
   if (host) return; $('ph-go').hidden = true; $('ph-msg').textContent = '正在准备…';
   host = createRemoteHost({ local: qs.get('local') === '1', controllerBase: new URL('controller.html', location.href).href, onMessage: onPhone, onStatus: (st) => {
-    const ok = st.connected; $('ph-st').textContent = ok ? `已连接${st.rttMs != null ? ` ${st.rttMs} ms` : ''}` : ''; $('qr').hidden = ok || st.state === 'starting'; if (!started) { if (ok) introReady(); else { $('i-qrbox').classList.remove('ready'); drawQR($('i-qr'), st.controllerUrl, 6).catch(() => {}); $('i-st').textContent = st.message && st.state !== 'waiting' ? st.message : '用手机扫码，手机就是球拍'; $('i-code').textContent = st.roomCode; } }
-    if (!ok) { drawQR($('qr'), st.controllerUrl, 5).catch(() => {}); $('ph-msg').innerHTML = ''; const t = document.createElement('span'); t.textContent = (location.protocol !== 'https:' && qs.get('local') !== '1' ? '注意：手机只在 HTTPS 页面开放动作感应，请部署后再扫码。' : '手机扫码，或打开同一网址输入房间号 ') + ' '; const b = document.createElement('b'); b.textContent = st.roomCode; $('ph-msg').append(t, b); if (st.message) { const p = document.createElement('div'); p.textContent = st.message; $('ph-msg').append(p); } } else $('ph-msg').textContent = '手机转动，画面里的球拍跟着转。左右偏了就在手机上重新对准。';
+    const ok = st.connected; $('ph-st').textContent = ok ? `已连接${st.rttMs != null ? ` ${st.rttMs} ms` : ''}` : ''; $('qr').hidden = ok || st.state === 'starting'; if (!started) { if (ok) introReady(); else { $('i-qrbox').classList.remove('ready'); drawQR($('i-qr'), st.controllerUrl, 6).catch(() => {}); $('i-st').textContent = st.message && st.state !== 'waiting' ? st.message : '用手机扫码，手机就是球拍'; $('i-code').innerHTML = `<small>或在手机上打开同一个网址，输入</small><b>${st.roomCode}</b><small>输过一次就会记住，下次打开自动连上</small>`; } }
+    if (!ok) { drawQR($('qr'), st.controllerUrl, 5).catch(() => {}); $('ph-msg').innerHTML = ''; const t = document.createElement('span'); t.textContent = (location.protocol !== 'https:' && qs.get('local') !== '1' ? '注意：手机只在 HTTPS 页面开放动作感应，请部署后再扫码。' : '手机扫码，或在手机上打开同一网址输入 ') + ' '; const b = document.createElement('b'); b.textContent = st.roomCode; $('ph-msg').append(t, b); if (st.message) { const p = document.createElement('div'); p.textContent = st.message; $('ph-msg').append(p); } } else $('ph-msg').textContent = '手机转动，画面里的球拍跟着转。左右偏了就在手机上重新对准。';
   } });
 }
 let lastState = ''; function pushState() { if (!host) return; const s = { t: 'state', phase: sim.phase, youServe: sim.server === 0, you: board()[0], ai: board()[1], paused: sim.paused }, k = JSON.stringify(s); if (k !== lastState) { lastState = k; host.send(s); } }
@@ -152,6 +152,8 @@ function begin(mode) { if (mode !== 'demo' && host && !host.hello) $('ph-go').hi
 function introReady() { $('i-qrbox').classList.add('ready'); $('i-st').textContent = '手机连上了。把手机顶端指向屏幕，在手机上点“我正指着屏幕”，就开始。'; $('i-code').textContent = ''; }
 $('i-mouse').onclick = () => begin(cfg.mode === 'demo' ? 'match' : cfg.mode); $('i-demo').onclick = () => begin('demo');
 
+// opened on a phone: most likely it is meant to be the racket
+if (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 560) { const a = document.createElement('a'); a.id = 'as-racket'; a.href = 'controller.html'; a.textContent = '把这部手机当球拍'; $('intro').querySelector('h1, h2, p, div').before(a); }
 // preview copy (<html data-preview>): hosted where the browser gives the page neither motion sensors nor WebRTC, so no phone racket there
 if (document.documentElement.hasAttribute('data-preview')) { $('i-qrbox').hidden = $('ph-go').hidden = true; $('i-mouse').classList.remove('ghost'); $('i-mouse').textContent = '用鼠标或手指打'; $('ph-msg').textContent = '这个预览页不能连手机球拍，部署到 GitHub Pages 后才能用。'; }
 // ------------------------------------------------------------------ loop

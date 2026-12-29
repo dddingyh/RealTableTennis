@@ -6,7 +6,7 @@
 // onStatus(st): { state: 'starting'|'waiting'|'pairing'|'connected'|'stale'|'error', connected, rttMs, offsetMs, roomCode, controllerUrl, message?, hand? }
 import { PROTOCOL_VERSION } from '../config.js';
 import { createLink, loadQrCode } from './transport.js';
-import { ClockSync, makeRoomCode, sanitize } from './protocol.js';
+import { ClockSync, makeRoomCode, normalizeRoomCode, sanitize } from './protocol.js';
 
 export { makeRoomCode, loadQrCode };
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
@@ -20,7 +20,8 @@ export function buildControllerUrl(room, { local = false, base } = {}) {
 }
 
 export function createRemoteHost({ onMessage = () => {}, onStatus = () => {}, local = false, controllerBase, peerOptions, roomCode } = {}) {
-  let room = roomCode || makeRoomCode();
+  const KEY = 'realtabletennis.room', keep = () => { try { if (!roomCode && !local) localStorage.setItem(KEY, room); } catch (e) { /* private mode */ } }; let old = null; try { old = local ? null : normalizeRoomCode(localStorage.getItem(KEY)); } catch (e) { /* */ }
+  let room = roomCode || old || makeRoomCode(); keep();          // the same number every time: the phone still knows it
   let link = null, closed = false, tries = 0;
   const clock = new ClockSync();
   let state = 'starting', hello = null, lastRx = 0, pingId = 0, lastMsg = null;
@@ -54,8 +55,9 @@ export function createRemoteHost({ onMessage = () => {}, onStatus = () => {}, lo
   function onLinkStatus(s, detail) {
     if (closed) return;
     if (s === 'idTaken') {
-      if (++tries > 6) { setState('error', { message: '无法注册房间号' }); return; }
-      link.close(); room = makeRoomCode(); status({ note: 'roomCodeChanged' }); start(); return;
+      if (tries < 3 && old === room) { tries++; link.close(); setState('starting'); setTimeout(() => { if (!closed) start(); }, 1600); return; }          // after a reload the server may still hold the number of the page before
+      if (++tries > 9) { setState('error', { message: '无法注册房间号' }); return; }
+      link.close(); room = makeRoomCode(); keep(); status({ note: 'roomCodeChanged' }); start(); return;
     }
     if (s === 'connected') { lastRx = Date.now(); burst = 5; setState('connected'); return; }
     if (s === 'waiting') { hello = null; setState('waiting', detail); return; }
