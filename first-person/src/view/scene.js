@@ -14,13 +14,14 @@ const V3 = (a) => new THREE.Vector3(a[0], a[1], a[2]);
 export const SPIN_COLOR = { top: 0xff8a3c, back: 0x43b7ff, flat: 0xf4f1e6 };
 const spinColor = (top, c = SPIN_COLOR) => (top > 700 ? c.top : top < -500 ? c.back : c.flat);
 
+const NONE = new THREE.Quaternion(), HALF = new THREE.Quaternion(0, 1, 0, 0);          // the phone held with its screen to the backhand side
 export class View {
   /** art: 'real' | 'anime' | 'lab' (the plain engine-test look, also shown while a finished look is loading) */
   constructor(canvas, art = 'real', opponent = 'looper', onLoad = () => {}) {
     this.onLoad = onLoad;
     const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: true }); r.setPixelRatio(Math.min(2, devicePixelRatio)); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
     this.cam = new THREE.PerspectiveCamera(40, 1, 0.05, 40); this.camPos = [0, 1.98, 4.25]; this.show = { cue: true, trail: true, sway: 1, side: true }; this.pose = null; this.opponent = opponent; this.color = 0xd9483b;
-    this.rs = [0, 1].map(() => ({ p: null, v: [0, 0, 0], q: new THREE.Quaternion() })); this.rig = new CameraRig(); this.eyes = new EyeRig(); this.fp = false; this.head = null; this.sparks = []; this.marks = [];
+    this.rs = [0, 1].map(() => ({ p: null, v: [0, 0, 0], q: new THREE.Quaternion() })); this.rig = new CameraRig(); this.eyes = new EyeRig(); this.fp = false; this.Ray = THREE.Raycaster; this.head = null; this.grip = 'shake'; this.sparks = []; this.marks = [];
     this.build('lab'); this.setArt(art);
   }
   /** Switch the look at any time during play. Finished looks load first; play goes on in the old picture meanwhile. */
@@ -92,6 +93,8 @@ export class View {
   setOpponent(color, key) { this.color = color; if (this.shirt) this.shirt.color.set(color); if (key && key !== this.opponent) { this.opponent = key; if (this.art) this.art.setOpponent(key); } }
   resize() { const c = this.r.domElement, w = c.clientWidth || 1, h = c.clientHeight || 1; this.r.setSize(w, h, false); this.cam.aspect = w / h; if (this.art) this.art.film.size(w, h); const f = this.art ? ART_CAMERA.fov : 33; this.cam.fov = this.fovOut = clamp(f * Math.max(1, 1.2 / (w / h)), f, 72); this.cam.updateProjectionMatrix(); }
 
+  /** First person: how much the ball decides where the hand is. Between the strokes the arm simply follows the phone. */
+  nearBall(sim) { const st = sim.P[0].stroke, pl = sim.plan, t = sim.time, up = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }; if (sim.phase === 'serve' && sim.server === 0) return 1; let w = 0; if (st && st.kind !== 'miss') w = 1 - up((t - st.t - 0.16) / 0.3); if (pl && !pl.out && pl.to === 0 && sim.phase === 'rally') w = Math.max(w, up((0.50 - (pl.tIdeal - t)) / 0.30)); return w; }
   basis(n, side, right) {                                             // racket head to the player's forehand / backhand side, red rubber = forehand
     const z = side === 'fh' ? n : mul(n, -1); let y = add([right * (side === 'fh' ? 1 : -1), 0, 0], [0, 0.55, 0]); y = unit(sub(y, mul(z, dot(y, z)))); const x = cross(y, z); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V3(x), V3(y), V3(z)));
   }
@@ -161,10 +164,10 @@ export class View {
       if (i === 0 && sim.P[0].human && !sim.demo) {                                       // critically damped spring: continuous speed, no jumps; only the hit itself is quick
         this.spring(s, g, dt);
       } else s.p = lerp3(s.p, g.p, 1 - Math.exp(-dt * (g.fast >= 1 ? 90 : 10 + 45 * (g.fast ?? 0.1))));
-      const q = live ? new THREE.Quaternion(...this.pose.q) : this.basis(g.n, g.side, sim.right(i)); s.q.slerp(q, live ? 1 - Math.exp(-dt * 60) : 1 - Math.exp(-dt * (g.fast >= 1 ? 80 : 16)));
+      const q = live ? new THREE.Quaternion(...this.pose.q).multiply(this.flip ? HALF : NONE) : this.basis(g.n, g.side, sim.right(i)); s.q.slerp(q, live ? 1 - Math.exp(-dt * 60) : 1 - Math.exp(-dt * (g.fast >= 1 ? 80 : 16)));
       R.visible = true; R.quaternion.copy(s.q); this.pivot(s, R, g, !!live, dt);
     }
-    const inside = this.inside = !!(this.fp && this.art && this.art.me && sim.P[0].human && !sim.demo); this.head = this.art && this.art.own ? this.art.own(sim, this.rs[0].p, this.rs[0].q, dt, inside) : null;
+    const inside = this.inside = !!(this.fp && this.art && this.art.me && sim.P[0].human && !sim.demo); this.head = this.art && this.art.own ? this.art.own(sim, new THREE.Vector3(0, 0.155, 0).applyQuaternion(this.rs[0].q).add(this.rackets[0].position).toArray(), this.rs[0].q, dt, inside, this.nearBall(sim), this.grip) : null;
     if (this.art) { for (const R of this.rackets) R.updateMatrixWorld(true); this.art.update(sim, dt, this.cam); } else this.dummy(sim);
     const b = sim.ball, T = this.trail; this.ball.visible = !!b;
     if (b) { this.ball.position.set(...b.p); const w = Math.hypot(...b.w), a = Math.min(w * dt * sim.K.timeScale * 0.12, 0.6); if (w > 1) this.ball.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(V3(b.w).normalize(), a)); }
