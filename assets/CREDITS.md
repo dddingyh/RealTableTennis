@@ -12,3 +12,12 @@
 授权信息取自模型文件内的元数据和 [madjin/vrm-samples](https://github.com/madjin/vrm-samples) 的说明。
 AvatarSample_A / C 的使用条件网页没有逐条核对过，正式商用前请打开确认，或换成 CC0 的模型。
 真实风的球台、地胶、看台光影和球拍由 `tools/blender/table.py` 用 Blender 生成和烘焙；日漫风场馆由本仓库代码生成。处理脚本在 `tools/assets/`。
+
+## Olympic hall (first-person version)
+
+No photograph is part of the game. The hall (`assets/final`, built by `tools/blender/show_court.py`) was measured in these pictures, and the two grips (`src/view/art/grips.js`) were read off them:
+
+- "Matchs de 32e de finale - Tennis de table Jeux Olympiques 2024 - Paris Arena Sud - 2024-07-29" (01 - 15) and "Match Yuan x Bello" (04, 05), Wikimedia Commons, CC BY 4.0: https://commons.wikimedia.org/wiki/Category:Table_tennis_at_the_2024_Summer_Olympics_%E2%80%93_Men%27s_singles
+- "Cpen fh bh.png", "TT-Griffhaltung JapPenholder VH k.jpg", "Imp.cinese1-3.JPG", "Imp.europea1-2.JPG", Wikimedia Commons: https://commons.wikimedia.org/wiki/Category:Table_tennis_bats
+
+Words and patterns on the cloth are our own; Olympic rings, event logos and sponsors are left out on purpose.

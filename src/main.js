@@ -11,7 +11,7 @@ import { createRemoteHost, drawQR } from './net/host.js';
 
 const $ = (id) => document.getElementById(id), qs = new URLSearchParams(location.search), KEY = 'realtabletennis.fp.v1';
 const PRESET = { easy: [0.97, 0.7, 0.95, 0.85], std: [0.94, 0.8, 0.8, 0.87], adv: [0.86, 0.9, 0.4, 0.95], raw: [0, 1, 0, 1] };          // face help, time, sidespin help, speed of the opponent's balls
-let cfg = { mode: 'match', style: 'speed', level: 1, assist: 0.94, ts: 0.8, ballx: 0.87, spin: 'mix', fspeed: 0.4, drill: 'fhDrive', spread: 0.3, sway: 1, spinx: 1, curve: 1.5, shelp: 0.8, stip: true, lesson: 'see', learned: {}, cue: true, art: 'final', eye: 'in', bias: DEFAULTS.BIAS0 }; try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { /* */ }
+let cfg = { mode: 'match', style: 'speed', level: 1, assist: 0.94, ts: 0.8, ballx: 0.87, spin: 'mix', fspeed: 0.4, drill: 'fhDrive', spread: 0.3, sway: 1, spinx: 1, curve: 1.5, shelp: 0.8, stip: true, lesson: 'see', learned: {}, cue: true, art: 'final', eye: 'in', screen: 'fh', bias: DEFAULTS.BIAS0 }; try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { /* */ }
 if (!(cfg.v >= 2)) Object.assign(cfg, { v: 2, assist: 0.94, ts: 0.8, ballx: 0.87, shelp: 0.8, curve: 1.5 });          // settings from the slow-motion versions do not fit any more
 if (!STYLES[cfg.style]) cfg.style = 'looper';
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) { /* */ } };
@@ -57,7 +57,7 @@ function faceGauge() {
 }
 function modeUi() { const te = cfg.mode === 'teach'; $('teachbox').hidden = !te; $('feedbox').hidden = cfg.mode !== 'feed'; $('opp').hidden = cfg.mode === 'feed' || te; $('brain').hidden = cfg.mode === 'feed' || te; $('data').hidden = cfg.mode === 'demo'; }
 $('styles').innerHTML = Object.entries(STYLES).map(([k, s]) => `<button data-v="${k}"><b>${s.name}</b><small>${s.tag}</small></button>`).join('');
-const eyeUi = () => { view.fp = cfg.eye === 'in'; $('eye-t').textContent = view.fp && cfg.art !== 'final' ? '第一人称目前只在“决赛夜”里有。' : ''; }; seg('eye', 'eye', eyeUi); eyeUi();
+const eyeUi = () => { view.fp = cfg.eye === 'in'; $('eye-t').textContent = view.fp && cfg.art !== 'final' ? '第一人称目前只在“奥运场馆”里有。' : ''; }; seg('eye', 'eye', eyeUi); eyeUi(); const scrUi = () => { view.flip = cfg.screen === 'bh'; }; seg('screen', 'screen', scrUi); scrUi();
 seg('art', 'art', () => { artUi(); view.setArt(cfg.art); });
 const paintStyles = seg('styles', 'style', () => newSim());
 function slider(id, k, fmt, fn) { const i = $(id), o = $(id + '-o'); const p = () => { i.value = cfg[k]; o.textContent = fmt(cfg[k]); }; i.oninput = () => { cfg[k] = +i.value; o.textContent = fmt(cfg[k]); save(); fn(); }; p(); return p; }
@@ -131,7 +131,7 @@ function pause() { if (!started) return; sim.paused = !sim.paused; if (sim.pause
 const phoneLive = () => !!(view.pose && performance.now() - view.pose.at < 1500);
 function onPhone(m) {
   const R = hand === 'L' ? { L: 'fh', R: 'bh' } : { R: 'fh', L: 'bh' };
-  if (m.t === 'hello') { inMode = `手机 ${m.grip === 'pen' ? '直拍' : '横拍'} ${m.ua}`; if (m.hand !== hand) { hand = m.hand; if (sim) sim.P[0].hand = hand; } if (!started) introReady(); lastState = ''; pushState(); }
+  if (m.t === 'hello') { inMode = `手机 ${m.grip === 'pen' ? '直拍' : '横拍'} ${m.ua}`; view.grip = m.grip; if (m.hand !== hand) { hand = m.hand; if (sim) sim.P[0].hand = hand; } if (!started) introReady(); lastState = ''; pushState(); }
   else if (m.t === 'diag') diag = { ...m, rttMs: host.rttMs };
   else if (m.t === 'pose') { view.pose = { q: m.q, at: performance.now() }; if (m.sp < 2) sim.setPose(m.side ? R[m.side] : null); }
   else if (m.t === 'toss') sim.tossUp();
