@@ -2,6 +2,7 @@
 // Works on world-space rotations relative to the rest pose, so the two very different skeletons share one motion system.
 import * as THREE from '../../../vendor/three/three.module.min.js';
 import { gripOf, REST } from './grips.js';
+import { J, sample } from './motion.js';
 import { GLTFLoader, VRMLoaderPlugin, VRMUtils } from '../../../vendor/three/extras.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), cl = (v, a, b) => Math.max(a, Math.min(b, v)), UP = V(0, 1, 0);
@@ -14,6 +15,8 @@ const VRM_F = { thumb: ['Metacarpal', 'Proximal', 'Distal'], other: ['Proximal',
 function bonesOfVrm(v) { const h = v.humanoid, g = (n) => h.getRawBoneNode(n), B = { hips: g('hips'), spine: g('spine'), chest: g('upperChest') || g('chest'), mid: g('upperChest') ? g('chest') : null, neck: g('neck'), head: g('head') }; for (const [s, S] of [['L', 'left'], ['R', 'right']]) { for (const [k, n] of [['clav', 'Shoulder'], ['ua', 'UpperArm'], ['fa', 'LowerArm'], ['hand', 'Hand'], ['ul', 'UpperLeg'], ['ll', 'LowerLeg'], ['foot', 'Foot']]) B[k + s] = g(S + n); for (const f of F) B[f + s] = (VRM_F[f] || VRM_F.other).map((p) => g(S + f[0].toUpperCase() + f.slice(1) + p)); } return B; }
 function bonesOfBiped(root) { const g = (n) => { let r = null; root.traverse((o) => { if (!r && o.name.replace(/[ _]/g, '') === 'Bip01' + n) r = o; }); return r; }, B = { hips: g('Pelvis'), spine: g('Spine'), mid: g('Spine1'), chest: g('Spine2'), neck: g('Neck'), head: g('Head') }; for (const s of ['L', 'R']) { for (const [k, n] of [['clav', 'Clavicle'], ['ua', 'UpperArm'], ['fa', 'Forearm'], ['hand', 'Hand'], ['ul', 'Thigh'], ['ll', 'Calf'], ['foot', 'Foot']]) B[k + s] = g(s + n); F.forEach((f, i) => { B[f + s] = ['', '1', '2'].map((j) => g(`${s}Finger${i}${j}`)); }); } return B; }
 
+function bonesOfPro(root) { const g = (n) => root.getObjectByName(n) || null, B = { hips: g('pelvis'), spine: g('spine_01'), mid: g('spine_02'), chest: g('spine_03'), neck: g('neck_01'), head: g('head') }; for (const [S, l] of [['L', 'l'], ['R', 'r']]) { for (const [k, n] of [['clav', 'clavicle'], ['ua', 'upperarm'], ['fa', 'lowerarm'], ['hand', 'hand'], ['ul', 'thigh'], ['ll', 'calf'], ['foot', 'foot']]) B[k + S] = g(`${n}_${l}`); for (const f of F) B[f + S] = ['01', '02', '03'].map((j) => g(`${f === 'little' ? 'pinky' : f}_${j}_${l}`)); } return B; }
+
 const cache = new Map();
 /** Loads and returns a fresh Human. kind: 'real' | 'anime'. */
 export async function loadHuman(kind, key, base, onProgress) {
@@ -23,7 +26,7 @@ export async function loadHuman(kind, key, base, onProgress) {
 
 export class Human {
   constructor(root, vrm, kind) {
-    this.root = new THREE.Group(); this.root.add(root); this.vrm = vrm; this.kind = kind; const B = this.B = vrm ? bonesOfVrm(vrm) : bonesOfBiped(root);
+    this.root = new THREE.Group(); this.root.add(root); this.vrm = vrm; this.kind = kind; const B = this.B = vrm ? bonesOfVrm(vrm) : root.getObjectByName('spine_01') ? bonesOfPro(root) : bonesOfBiped(root); this.pro = !vrm && !!root.getObjectByName('spine_01');
     if (!vrm) { root.updateMatrixWorld(true); const y = B.head.getWorldPosition(V()).y; root.scale.multiplyScalar(1.60 / y); }                        // head joint of a 1.78 m athlete
     this.root.updateMatrixWorld(true); this.meshes = []; root.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; o.receiveShadow = !vrm; this.meshes.push(o); } });
     const R = this.R = new Map(), P = this.P = new Map(); for (const v of Object.values(B)) for (const b of [].concat(v)) if (b) { R.set(b, b.getWorldQuaternion(Q())); P.set(b, b.getWorldPosition(V())); }
@@ -65,12 +68,48 @@ export class Human {
     this.moodT -= dt; this.blink -= dt; if (this.blink < -0.13) this.blink = 1.6 + Math.random() * 2.8; if (this.vrm) { const E = this.vrm.expressionManager, md = this.moodT > 0 ? this.mood : 'focus', set = (n, x) => { if (E && E.getExpression(n)) { const c0 = E.getValue(n) || 0; E.setValue(n, c0 + (x - c0) * k(12)); } }; set('happy', md === 'happy' ? 0.85 : 0); set('sad', md === 'sad' ? 0.7 : 0); set('angry', md === 'focus' ? 0.18 : 0); if (E) E.setValue('blink', md === 'happy' ? 0 : this.blink < 0 ? 1 : 0); this.vrm.update(Math.min(dt, 0.033)); }
     this.first = false;
   }
+  /**
+   * One frame of a real stroke: the whole body stands as the joints of the recording say, and around the contact the arm (and a little of the body) goes to where this ball really is.
+   * p0: sim player, s: racket hand, M: from motion.js, face: +1 looks to +z
+   */
+  act(p0, s, M, racket, ball, dt, face = 1) {
+    const B = this.B, m = this.m, S = this.s, o = s === 'R' ? 'L' : 'R', sg = s === 'R' ? -1 : 1, k = (r) => (this.first ? 1 : 1 - Math.exp(-dt * r)), Y = eul(0, face > 0 ? 0 : Math.PI, 0), P = M.P, K = (m.ul + m.ll) / 0.86, side = sg * -1; this.t += dt; this.fid = 0.7; this.snap = M.hit > 0.9;
+    const loc = (n, A = P) => V(A[J[n]], A[J[n] + 1], A[J[n] + 2]).multiplyScalar(K), toW = (v) => V(sg * v.x, v.y, v.z).applyQuaternion(Y), d = (a, b, A = P) => toW(loc(b, A).sub(loc(a, A))).normalize(), blade = (A) => { const w = loc('wR', A), f = w.clone().sub(loc('eR', A)).normalize(); return w.addScaledVector(f, 0.15).add(V(0, 0.03, 0)); };
+    // what is missing between the recorded contact and this one: half is done by the body, the rest by the arm
+    let miss = V(), W = 0, A0 = null; if (M.c && M.clip !== 'ready') { A0 = sample(M.clip, 0); miss = V(...M.c).sub(blade(A0)); W = M.hit; } const lim = (x, a, b) => cl(x, a, b), body = V(lim(miss.x * 0.65, -0.55, 0.55), lim(miss.y * 0.7, -0.30, 0.10), lim(miss.z * 0.6, -0.40, 0.45)).multiplyScalar(W); if (M.goal) body.z = -0.34; (S.body ||= V()).lerp(body, k(16)); const root = V(p0.x, 0, p0.z).add(toW(V(S.body.x, 0, S.body.z)));
+    // trunk
+    const up = d('pel', 'neck'), hr = d('hL', 'hR').multiplyScalar(side), sr = d('sL', 'sR').multiplyScalar(side), R0 = frame(V(-1, 0, 0), UP, hr, UP.clone().lerp(up, 0.55).normalize()), R1 = frame(V(-1, 0, 0), UP, sr, up); if (!S.R0) { S.R0 = R0.clone(); S.R1 = R1.clone(); } S.R0.slerp(R0, k(40)); S.R1.slerp(R1, k(40));
+    const pel = root.clone().add(toW(loc('pel'))); pel.y += S.body.y; if (!this.pelOff) this.pelOff = this.P.get(B.hips).clone().sub(this.P.get(B.ulL).clone().add(this.P.get(B.ulR)).multiplyScalar(0.5)); B.hips.parent.updateWorldMatrix(true, false); B.hips.position.copy(B.hips.parent.worldToLocal(pel.clone().add(this.pelOff.clone().applyQuaternion(S.R0)))); this.put(B.hips, S.R0);
+    const sp = (t) => S.R0.clone().slerp(S.R1, t); this.put(B.spine, sp(B.mid ? 0.36 : 0.5)); if (B.mid) this.put(B.mid, sp(0.72)); this.put(B.chest, S.R1);
+    // eyes on the ball
+    { const nk = this.at(B.head), l = (ball ? V(...ball).sub(nk) : V(0, -0.2, 1).applyQuaternion(Y)).applyQuaternion(S.R1.clone().invert()), hy = cl(Math.atan2(l.x, Math.max(0.2, l.z)), -1.05, 1.05), hp = cl(-Math.atan2(l.y, Math.hypot(l.x, l.z)), -0.65, 0.45); S.hy += (hy * 0.85 - S.hy) * k(11); S.hp += (hp * 0.85 - S.hp) * k(11); this.put(B.neck, S.R1.clone().multiply(eul(S.hp * 0.45, S.hy * 0.45, 0))); this.put(B.head, S.R1.clone().multiply(eul(S.hp, S.hy, 0))); }
+    this.fwd = V(0, 0, 1).applyQuaternion(S.R1); { const q = this.fwd.clone().applyQuaternion(Y.clone().invert()); S.tw = Math.atan2(q.x, q.z); }
+    // racket arm
+    const U = d('sR', 'eR'), F = d('eR', 'wR'); let C, Z; const hinge = (u, f) => { const h = u.clone().cross(f); if (h.lengthSq() < 0.02) h.copy(UP).cross(f); return h.normalize(); }, med = hinge(U, F).multiplyScalar(sg), rest = med.clone().applyAxisAngle(F, -sg * 0.30);
+    if (M.goal) { const g = M.goal; C = toW(V(...g.p)).add(V(p0.x, 0, p0.z)); Z = toW(V(-Math.sin(g.yaw) * Math.cos(g.pit), Math.sin(g.pit), Math.cos(g.yaw) * Math.cos(g.pit))); }
+    else {
+      const free = root.clone().add(toW(blade(P))); free.y += S.body.y; C = free; Z = rest; if (A0) { const met = V(p0.x, 0, p0.z).add(toW(blade(M.raw).add(miss))), wb = W * W * (3 - 2 * W); C.lerp(met, wb); const E = (u, f) => frame(V(0, 0, 1), V(0, 1, 0), f, hinge(u, f)), n = toW(V(...M.z)).normalize(); const z = n.clone().applyQuaternion(E(U, F).multiply(E(d('sR', 'eR', A0), d('eR', 'wR', A0)).invert())), a = cl(1 - (Math.abs(M.u) - 0.05) / 0.10, 0, 1), w = cl(1 - (Math.abs(M.u) - 0.20) / 0.28, 0, 1); z.lerp(n, a * a * (3 - 2 * a)).normalize(); Z = rest.clone().lerp(z, w * w * (3 - 2 * w)); if (Z.lengthSq() < 0.05) Z.copy(z); Z.normalize(); }
+    }
+    S.C = S.C && !this.first ? S.C.lerp(C, M.hit > 0.75 ? 1 : k(40)) : C.clone(); S.Z = S.Z && !this.first ? S.Z.lerp(Z, M.hit > 0.85 ? 1 : k(34)).normalize() : Z.clone(); this.clav(s, S.C); const sh = this.at(B['ua' + s]), pole = sh.clone().addScaledVector(U, m.ua).sub(sh.clone().add(S.C).multiplyScalar(0.5)); if (M.goal) { pole.copy(toW(V(0.40, -0.85, -0.25))); this.fid = 0.2; } else if (pole.lengthSq() < 1e-3) pole.set(0, -1, 0);
+    const G = this.hold(s, S.C.clone(), S.Z.clone(), pole.normalize(), dt); this.arm(s, G); this.close(s, G.q); this.G = G; racket.quaternion.copy(G.rq); racket.position.copy(G.rp); racket.updateMatrixWorld(true);
+    // free arm as recorded; before the serve the ball lies on its palm
+    { const pk = S.palm = cl((S.palm || 0) + (M.goal && M.goal.palm ? dt * 5 : -dt * 4), 0, 1), e = pk * pk * (3 - 2 * pk); if (M.goal && M.goal.palm) S.at = V(...M.goal.palm); const sh2 = (this.clav(o, this.at(B['ua' + o]).add(d('sL', 'wL').multiplyScalar(0.4))), this.at(B['ua' + o])), u = d('sL', 'eL'), f = d('eL', 'wL'); let el = sh2.clone().addScaledVector(u, m.ua), wr = el.clone().addScaledVector(f, m.fa); const inn = toW(V(1, 0, 0)), pd = inn.clone().multiplyScalar(0.55).add(V(0, -0.75, 0)), ff = f.clone();
+      if (e > 0 && S.at) { ff.lerp(toW(V(0.45, 0.05, 0.85)), e).normalize(); pd.lerp(UP, e); wr.lerp(S.at.clone().addScaledVector(ff, -m.hand * 0.8), e); el = null; } pd.addScaledVector(ff, -pd.dot(ff)).normalize(); this.arm(o, { wrist: wr, el, q: frame(this.H[o].f, this.H[o].p, ff, pd), pole: toW(V(-0.5, -0.8, -0.4)) }); this.fingers(o, [0.30, 0.42, 0.50, 0.55].map((x) => x * (1 - 0.65 * e)), [0.1, 0.15, 0.2]); }
+    // legs: a foot stays where it stands until the recording has it somewhere else, then it takes a quick step there
+    const v = Math.hypot(p0.vx, p0.vz); for (const i of [0, 1]) {
+      const n = i ? 'R' : 'L', q = (n === 'R') === (s === 'R') ? 'R' : 'L', hj = this.at(B['ul' + n]), an = loc('a' + q), toe = d('a' + q, 't' + q), flat = V(toe.x, 0, toe.z).normalize(), want = root.clone().add(toW(V(an.x, 0, an.z))).add(V(p0.vx * 0.06, 0, p0.vz * 0.06)), lift = Math.max(0, an.y - 0.105 * K), ft = this.feet[i] ||= { p: want.clone(), a: null, u: 1, y: 0, d: flat.clone() }, ot = this.feet[1 - i], far = ft.p.distanceTo(want);
+      if (far > 0.9) { ft.p.copy(want); ft.u = 1; } if (ft.u >= 1 && far > 0.085 && (!ot || ot.u >= 0.5 || far > 0.24)) { ft.a = ft.p.clone(); ft.u = 0; } if (ft.u < 1) { ft.u = Math.min(1, ft.u + dt * (5.5 + v * 2.2 + far * 5)); const e = ft.u * ft.u * (3 - 2 * ft.u); ft.p.lerpVectors(ft.a, want, e); ft.p.y = 0; } const hop = ft.u < 1 ? Math.sin(ft.u * Math.PI) * 0.05 : 0; ft.y += (cl(lift * 0.8, 0, 0.16) + hop - ft.y) * k(30); ft.d.lerp(flat, k(12)).normalize();
+      const pitch = cl(ft.y * 4.5, 0, 0.75), foot = ft.p.clone().add(V(0, m.ankle + ft.y, 0)), kd = root.clone().add(toW(loc('k' + q))); kd.y += S.body.y * 0.5; const pole2 = kd.sub(hj.clone().add(foot).multiplyScalar(0.5)).addScaledVector(ft.d, 0.12); if (pole2.dot(ft.d) < 0.03) pole2.addScaledVector(ft.d, 0.25);
+      const kn = this.joint(hj, foot, m.ul, m.ll, pole2), u = kn.clone().sub(hj).normalize(), w = foot.clone().sub(kn).normalize(), bend = pole2.clone().normalize().negate(), d1 = frame(this.dir(B['ul' + n], B['ll' + n]), V(0, 0, -1), u, bend); this.put(B['ul' + n], d1); this.put(B['ll' + n], fromTo(this.dir(B['ll' + n], B['foot' + n]).applyQuaternion(d1), w).multiply(d1)); this.put(B['foot' + n], frame(V(0, 0, 1), UP, ft.d, UP).multiply(eul(pitch, 0, 0)));
+    }
+    this.first = false;
+  }
   clav(s, to) { const B = this.B, m = this.m, chest = this.D.get(B.chest), reach = to.clone().sub(this.at(B['ua' + s])), far = cl(reach.length() / (m.ua + m.fa) - 0.7, 0, 0.35), rd = this.dir(B['clav' + s], B['ua' + s]).applyQuaternion(chest); this.put(B['clav' + s], Q().slerp(fromTo(rd, reach.normalize()), 0.08 + far * 0.45).multiply(chest)); }
   /** First person only: eyes stand a little behind the head so that the arm is in sight, therefore the arm is made k times longer (hands keep their size). */
   longArms(k) { for (const s of ['L', 'R']) { this.B['ua' + s].scale.multiplyScalar(k); this.B['hand' + s].scale.multiplyScalar(1 / k); } this.m.ua *= k; this.m.fa *= k; }
   /** The racket in this figure's hand. q, p: racket seen from the hand bone, c: middle of the blade, inv: racket -> hand. */
   grip(s) {
-    const n = this.gripName || 'shake', key = n + s, C = this.grips ||= {}; if (C[key]) return C[key]; const g = gripOf(n, s), h = this.H[s], m = s === 'L' ? -1 : 1, v = (a) => V(m * a[0], a[1], a[2]); let q = Q().set(...g.q), p = V(...g.p), F = g.fingers;
+    const n = this.gripName || 'shake', key = n + s, C = this.grips ||= {}; if (C[key]) return C[key]; const g = gripOf(n, s, this.pro), h = this.H[s], m = s === 'L' ? -1 : 1, v = (a) => V(m * a[0], a[1], a[2]); let q = Q().set(...g.q), p = V(...g.p), F = g.fingers;
     if (this.vrm) { const fit = frame(v(REST.f), v(REST.p), h.f, h.p); q = fit.clone().multiply(q); p.applyQuaternion(fit).multiplyScalar(this.m.hand / REST.len); F = null; } return C[key] = { q, p, inv: q.clone().invert(), c: V(0, 0.155, 0).applyQuaternion(q).add(p), fingers: F && Object.fromEntries(Object.entries(F).map(([k, a]) => [k, a.map((x) => Q().set(...x))])) };
   }
   /** Closes the fingers around the racket; D: turn of the hand. */
@@ -82,7 +121,7 @@ export class Human {
     const med = po.clone().cross(u).multiplyScalar(sg); med.addScaledVector(A, -med.dot(A)).normalize(); const zp = z.clone().addScaledVector(A, -z.dot(A)); if (zp.lengthSq() < 1e-4) zp.copy(med); zp.normalize(); const tw = Math.atan2(med.clone().cross(zp).dot(A), med.dot(zp)) * sg, bend = Math.acos(cl(A.dot(f), -1, 1)), over = (x, a) => Math.max(0, Math.abs(x) - a);
     // turn of the upper arm in the shoulder: + forearm across the body, - outwards
     let rot = 0; if (this.fwd) { const U = el.clone().sub(sh).normalize(), sw2 = Q().setFromUnitVectors(V(0, -1, 0), U), pf = A.clone().addScaledVector(U, -A.dot(U)), out = this.fwd.clone().cross(UP).multiplyScalar(-sg).applyQuaternion(sw2); if (pf.lengthSq() > 0.06) rot = -Math.atan2(pf.dot(out), pf.dot(this.fwd.clone().applyQuaternion(sw2))); }
-    return { D, wrist, el, rq, bend, tw, off, u: el.clone().sub(sh).normalize(), cost: (dev / 0.5) ** 2 * 0.5 + (flex / 0.9) ** 2 * 0.5 + (tw / 1.3) ** 2 * 0.45 + over(bend, 0.75) * 7 + over(tw, 1.35) * 5 + off * 12 + Math.max(0, rot - 1.55, -1.05 - rot) * 7 + Math.max(0, el.y - sh.y + 0.02) * 5 + Math.abs(sw) * 0.25 };
+    return { D, wrist, el, rq, bend, tw, off, u: el.clone().sub(sh).normalize(), cost: (dev / 0.5) ** 2 * 0.5 + (flex / 0.9) ** 2 * 0.5 + (tw / 1.3) ** 2 * 0.45 + over(bend, 0.75) * 7 + over(tw, 1.35) * 5 + off * 12 + Math.max(0, rot - 1.55, -1.05 - rot) * 7 + Math.max(0, el.y - sh.y + 0.02) * 5 + Math.abs(sw) * (this.fid || 0.25) };
   }
   /**
    * The own arm in first person. The phone gives the turn of the hand and nothing may change that; forearm (F) and upper arm (U) are looked for together, among the positions a human arm has:
@@ -120,7 +159,7 @@ export class Human {
       let r = W.roll, bc = 1e9; const all = r === null, L = all ? Array.from({ length: 24 }, (_, i) => i * Math.PI / 12) : [r, r - 0.06, r + 0.06, r - 0.2, r + 0.2, r - 0.5, r + 0.5]; if (!all) L.push((W.n++ % 24) * Math.PI / 12);
       for (const a of L) { const d = all ? 0 : Math.abs(Math.atan2(Math.sin(a - r), Math.cos(a - r))), c = best(turn(a), !all).c + d * 0.25; if (c < bc) { bc = c; W.roll = a; } } if (!all) { const d = Math.atan2(Math.sin(W.roll - r), Math.cos(W.roll - r)); W.want = r + d; W.roll = r + cl(d * (1 - Math.exp(-dt * 12)), -dt * 9, dt * 9); } rq = turn(W.roll);
     }
-    const h0 = best(rq, false); W.sw = W.u ? W.sw + cl((h0.sw - W.sw) * (1 - Math.exp(-dt * 14)), -dt * 6, dt * 6) : h0.sw; const h = this.reach(s, C, rq, pole, W.sw); W.u = h.u; const A = h.wrist.clone().sub(h.el).normalize(), f = this.H[s].f.clone().applyQuaternion(h.D), MAX = 0.74;
+    const h0 = best(rq, false); W.sw = W.u ? W.sw + cl((h0.sw - W.sw) * (1 - Math.exp(-dt * 14)), -dt * 6, dt * 6) : h0.sw; const h = this.reach(s, C, rq, pole, W.sw); W.u = h.u; const A = h.wrist.clone().sub(h.el).normalize(), f = this.H[s].f.clone().applyQuaternion(h.D), MAX = this.pro ? 0.68 : 0.74;
     if (h.bend > MAX) { const ax = f.clone().cross(A); if (ax.lengthSq() < 1e-6) ax.copy(pole); ax.normalize();
       for (let i = 0; i < 4; i++) { const A2 = h.wrist.clone().sub(h.el).normalize(), f2 = this.H[s].f.clone().applyQuaternion(h.D), b = f2.angleTo(A2); if (b > MAX) h.D = Q().setFromAxisAngle(f2.cross(A2).normalize(), b - MAX).multiply(h.D); const u = C.clone().sub(this.grip(s).c.clone().applyQuaternion(h.D)).sub(sh), l = u.length(); h.wrist = sh.clone().addScaledVector(u.normalize(), cl(l, 0.27, this.m.ua + this.m.fa - 0.006)); const po = pole.clone().applyAxisAngle(u, W.sw); po.addScaledVector(u, -po.dot(u)).normalize(); h.el = this.joint(sh, h.wrist, this.m.ua, this.m.fa, po); } }          // the wrist never bends further: with the own racket the forearm turns with it (its elbow is out of sight), with the opponent's the racket gives way
     // the palm never turns further against the crook of the elbow than a forearm can: at the limit the racket gives way, not the joint
@@ -128,7 +167,8 @@ export class Human {
       const u = C.clone().sub(this.grip(s).c.clone().applyQuaternion(h.D)).sub(sh), l = u.length(); h.wrist = sh.clone().addScaledVector(u.normalize(), cl(l, 0.27, this.m.ua + this.m.fa - 0.006)); const po = pole.clone().applyAxisAngle(u, W.sw); po.addScaledVector(u, -po.dot(u)).normalize(); h.el = this.joint(sh, h.wrist, this.m.ua, this.m.fa, po); }
     // no arm turns faster than this from one picture to the next: wrist and elbow share the way
     { const U = h.el.clone().sub(sh).normalize(), P = this.last; if (P && !this.first && P.U.angleTo(U) > 0.40) { const k = 0.40 / P.U.angleTo(U), wr = sh.clone().add(P.w.clone().lerp(h.wrist.clone().sub(sh), k)), d = wr.clone().sub(sh), l = d.length(); wr.copy(sh).addScaledVector(d.normalize(), cl(l, 0.27, this.m.ua + this.m.fa - 0.006)); h.el = this.joint(sh, wr, this.m.ua, this.m.fa, P.U.clone().lerp(U, k)); h.wrist = wr; } this.last = { U: h.el.clone().sub(sh).normalize(), w: h.wrist.clone().sub(sh) }; }
-    { const A2 = h.wrist.clone().sub(h.el).normalize(), f2 = this.H[s].f.clone().applyQuaternion(h.D), b = f2.angleTo(A2); if (b > MAX) h.D = Q().setFromAxisAngle(f2.cross(A2).normalize(), b - MAX).multiply(h.D); }
+    { const A2 = h.wrist.clone().sub(h.el).normalize(), f2 = this.H[s].f.clone().applyQuaternion(h.D), b = f2.angleTo(A2); if (b > MAX) h.D = Q().setFromAxisAngle(f2.cross(A2).normalize(), b - MAX).multiply(h.D);
+      if (this.pro && this.snap) { const u = C.clone().sub(this.grip(s).c.clone().applyQuaternion(h.D)).sub(sh), l = u.length(); if (l < this.m.ua + this.m.fa - 0.004 && l > 0.2) { const po = h.el.clone().sub(sh); h.wrist = sh.clone().add(u); h.el = this.joint(sh, h.wrist, this.m.ua, this.m.fa, po); } } }          // the blade is where the ball is
     const rp = h.wrist.clone().add(this.grip(s).p.clone().applyQuaternion(h.D)); return { ...h, q: h.D, rq: h.D.clone().multiply(this.grip(s).q), rp, pole };
   }
   arm(s, G) {

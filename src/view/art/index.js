@@ -5,9 +5,10 @@ import { gym, contact } from './places.js';
 import { arena } from './arena.js';
 import { Film } from './film.js';
 import { strokeGoal } from './stroke.js';
+import { Motion } from './motion.js';
 
 export const ARTS = {
-  real: { name: '真实', place: arena, env: 'dark', ball: 0.30, spin: { top: 0xff8a3c, back: 0x49b6ff, flat: 0xf4f1e6 },
+  real: { name: '真实', opp: 'pro', place: arena, env: 'dark', ball: 0.30, spin: { top: 0xff8a3c, back: 0x49b6ff, flat: 0xf4f1e6 },
     film: { exposure: 1.06, curve: 0, bloom: [0.22, 0.6, 1.3], focus: 9.6, range: 7, blur: 6, vignette: 0.36, sat: 0.97, contrast: 1.05, lift: [0.004, 0.006, 0.014], gain: [1.01, 1.0, 0.985], grain: 0.022 } },
   anime: { name: '日漫', place: gym, table: { top: 0x0c3c84, edge: 0x1b1e24, frame: 0x2b323c, accent: 0xd8dde4, brand: '', glare: 0.22 }, env: 'day', ball: 0.45, spin: { top: 0xff7a2a, back: 0x18b4ff, flat: 0xffffff },
     film: { exposure: 0.90, curve: 1, bloom: [0.22, 0.8, 0.95], focus: 7.4, range: 7, blur: 7, vignette: 0.16, sat: 1.16, contrast: 1.12, lift: [0.012, 0.020, 0.045], gain: [1.0, 1.0, 1.0], grain: 0.008 } },
@@ -23,19 +24,20 @@ function environment(kind, renderer) {                                 // what g
 }
 async function human(name, key, base, prog) {
   const h = await loadHuman(name, key, base, prog); if (name === 'anime') { if (COVERED[key]) trimSkin(h, COVERED[key]); const T = TINT[key]; for (const q of h.meshes) for (const m of [].concat(q.material)) { if (T && T[0].test(m.name) && m.uniforms && m.uniforms.litFactor) { m.uniforms.litFactor.value.set(T[1]); m.uniforms.shadeColorFactor.value.set(T[2]); } if (m.uniforms && m.uniforms.giEqualizationFactor) m.uniforms.giEqualizationFactor.value = 0.9; } }
+  else if (h.pro) for (const q of h.meshes) for (const m of [].concat(q.material)) { const cloth = /shirt|shorts/.test(m.name), hair = /hair|brow|lash/.test(m.name); m.envMapIntensity = cloth ? 0.45 : hair ? 0.35 : 0.62; if (cloth || hair) m.side = THREE.DoubleSide; if (hair) { m.transparent = !/hair/.test(m.name); m.alphaTest = /hair/.test(m.name) ? 0.42 : 0.12; m.depthWrite = /hair/.test(m.name); m.roughness = 0.62; } if (/body/.test(m.name)) { m.roughness = 0.5; m.emissive = new THREE.Color(0x5a2014); m.emissiveMap = m.map; m.emissiveIntensity = 0.14; } if (m.map) m.map.anisotropy = 8; }
   else for (const q of h.meshes) for (const m of [].concat(q.material)) { m.envMapIntensity = 0.55; if (m.normalScale) m.normalScale.set(0.9, 0.9); }
   return h;
 }
 export async function createArt(name, renderer, styleKey, prog) {
-  const A = ARTS[name], base = new URL('../../../assets/', import.meta.url).href, opp0 = await human(name, styleKey, base, prog);
+  const A = ARTS[name], base = new URL('../../../assets/', import.meta.url).href, opp0 = await human(A.opp || name, styleKey, base, prog);
   const scene = new THREE.Scene(), env = environment(A.env, renderer); scene.environment = env.texture; const place = await A.place(scene, base); if (!place.table) scene.add(makeTable(A.table)); const under = contact(2.6, 3.9, name === 'real' ? 0 : 0.38), foot = contact(1.15, 0.8, name === 'real' ? 0.6 : 0.42); scene.add(under, foot);
   const ball = makeBall(A.ball), rackets = place.racket ? [place.racket(), place.racket()] : [makeRacket(), makeRacket()], film = new Film(renderer, A.film); let opp = opp0, key = styleKey, dead = false; scene.add(opp.root);
   return {
     A, scene, ball, rackets, film, spin: A.spin, cheer: place.cheer,
-    async setOpponent(k) { if (k === key) return; key = k; const h = await human(name, k, base, prog); if (dead || key !== k) return; scene.remove(opp.root); for (const o of opp.meshes) { o.geometry.dispose(); for (const m of [].concat(o.material)) { for (const t of [...Object.values(m), ...Object.values(m.uniforms || {}).map((u) => u && u.value)]) if (t && t.isTexture) t.dispose(); m.dispose(); } } opp = h; scene.add(opp.root); },
+    async setOpponent(k) { if (k === key) return; key = k; const h = await human(A.opp || name, k, base, prog); if (dead || key !== k) return; scene.remove(opp.root); for (const o of opp.meshes) { o.geometry.dispose(); for (const m of [].concat(o.material)) { for (const t of [...Object.values(m), ...Object.values(m.uniforms || {}).map((u) => u && u.value)]) if (t && t.isTexture) t.dispose(); m.dispose(); } } opp = h; scene.add(opp.root); },
     event(e) { if (e.type === 'point') { opp.feel(e.winner === 1 ? 'happy' : 'sad', 1.8); place.cheer(Math.min(1, 0.45 + e.rally * 0.07)); } },
     update(sim, dt) {
-      const o = sim.P[1]; opp.pose(o, o.hand === 'L' ? 'L' : 'R', strokeGoal(sim, 1), rackets[1], sim.ball && sim.ball.p, dt, 1); foot.position.x = o.x; foot.position.z = o.z - 0.12;
+      const o = sim.P[1]; const hd = o.hand === 'L' ? 'L' : 'R', bp = sim.ball && sim.ball.p; if (opp.pro) opp.act(o, hd, (opp.motion ||= new Motion()).update(sim, 1, dt), rackets[1], bp, dt, 1); else opp.pose(o, hd, strokeGoal(sim, 1), rackets[1], bp, dt, 1); foot.position.x = o.x; foot.position.z = o.z - 0.12;
       place.update(sim, dt);
     },
     get figure() { return opp; },
