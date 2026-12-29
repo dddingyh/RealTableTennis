@@ -1,6 +1,7 @@
 // Is this arm possible? Measured on the drawn bones, for tests that run inside the page: makeAnatomy(human, side, THREE types) -> () => numbers in degrees.
 //   flex: elbow angle (180 = straight);  rot: turn of the upper arm about its own length, + inwards (forearm across the body), - outwards;  twist: palm against the crook of the elbow, + palm down / back, - palm up
-export const LIMITS = { flex: [35, 178], rot: [-75, 105], twist: [-95, 95] };
+// (inwards 128: recorded players reach it when they chop with the back turned)
+export const LIMITS = { flex: [35, 178], rot: [-75, 128], twist: [-95, 95] };
 export const anatomySource = `(h, s, V3, Q, fwd) => () => { const B = h.B, at = (b) => b.getWorldPosition(new V3()), sg = s === 'R' ? 1 : -1, deg = 57.2958, u = at(B['ua' + s]), e = at(B['fa' + s]), w = at(B['hand' + s]), U = e.clone().sub(u).normalize(), F = w.clone().sub(e).normalize(), bend = Math.acos(Math.max(-1, Math.min(1, U.dot(F)))) * deg;
   const down = new V3(0, -1, 0), f0 = fwd(), sw = new Q().setFromUnitVectors(down, U), ref = f0.clone().applyQuaternion(sw), fl = (v, a) => v.clone().addScaledVector(a, -v.dot(a)), p = fl(F, U), out = f0.clone().cross(new V3(0, 1, 0)).multiplyScalar(sg).applyQuaternion(sw), rot = -Math.atan2(p.dot(out), p.dot(ref)) * deg;
   const hinge = U.clone().cross(F), med = hinge.multiplyScalar(-sg), palm = fl(h.H[s].p.clone().applyQuaternion(h.D.get(B['hand' + s])), F).normalize(), m = fl(med, F).normalize(), tw = Math.atan2(m.clone().cross(palm).dot(F), m.dot(palm)) * deg * sg; return { flex: 180 - bend, rot: bend > 14 ? rot : 0, twist: bend > 14 ? tw : 0, elbowUp: (e.y - u.y) * 100 }; }`;
