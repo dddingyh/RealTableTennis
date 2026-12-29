@@ -1,4 +1,4 @@
-# 乒乓实验室（Real Table Tennis）
+# 乒乓实验室（Real Table Tennis）（第一人称实验分支）
 
 用手机当球拍，和 AI 打乒乓球。这是一个验证引擎的实验页：重点是球的物理、手机挥拍和对手 AI，人物只是简单模型。
 可行性结论和数据见 [docs/FEASIBILITY.md](docs/FEASIBILITY.md)。

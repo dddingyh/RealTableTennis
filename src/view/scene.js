@@ -4,7 +4,7 @@ import { TABLE, BALL } from '../config.js';
 import { unit, cross, dot, sub, mul, add, lerp3, clamp } from '../physics/vec.js';
 import { spinParts } from '../physics/solve.js';
 import { TOSS } from '../game/sim.js';
-import { CameraRig } from './camera.js';
+import { CameraRig, EyeRig } from './camera.js';
 import { NetMotion } from './net.js';
 import { createArt, ART_CAMERA } from './art/index.js';
 
@@ -20,7 +20,7 @@ export class View {
     this.onLoad = onLoad;
     const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: true }); r.setPixelRatio(Math.min(2, devicePixelRatio)); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
     this.cam = new THREE.PerspectiveCamera(40, 1, 0.05, 40); this.camPos = [0, 1.98, 4.25]; this.show = { cue: true, trail: true, sway: 1, side: true }; this.pose = null; this.opponent = opponent; this.color = 0xd9483b;
-    this.rs = [0, 1].map(() => ({ p: null, v: [0, 0, 0], q: new THREE.Quaternion() })); this.rig = new CameraRig(); this.sparks = []; this.marks = [];
+    this.rs = [0, 1].map(() => ({ p: null, v: [0, 0, 0], q: new THREE.Quaternion() })); this.rig = new CameraRig(); this.eyes = new EyeRig(); this.fp = false; this.head = null; this.sparks = []; this.marks = [];
     this.build('lab'); this.setArt(art);
   }
   /** Switch the look at any time during play. Finished looks load first; play goes on in the old picture meanwhile. */
@@ -90,7 +90,7 @@ export class View {
     const m = new THREE.Mesh(new THREE.RingGeometry(0.03, 0.042, 36), new THREE.MeshBasicMaterial({ color: k > 0.6 ? 0xffd35c : 0xffffff, transparent: true, depthTest: false })); m.position.set(...pos); this.scene.add(m); this.sparks.push({ m, t: 0, k });
   }
   setOpponent(color, key) { this.color = color; if (this.shirt) this.shirt.color.set(color); if (key && key !== this.opponent) { this.opponent = key; if (this.art) this.art.setOpponent(key); } }
-  resize() { const c = this.r.domElement, w = c.clientWidth || 1, h = c.clientHeight || 1; this.r.setSize(w, h, false); this.cam.aspect = w / h; if (this.art) this.art.film.size(w, h); const f = this.art ? ART_CAMERA.fov : 33; this.cam.fov = clamp(f * Math.max(1, 1.2 / (w / h)), f, 72); this.cam.updateProjectionMatrix(); }
+  resize() { const c = this.r.domElement, w = c.clientWidth || 1, h = c.clientHeight || 1; this.r.setSize(w, h, false); this.cam.aspect = w / h; if (this.art) this.art.film.size(w, h); const f = this.art ? ART_CAMERA.fov : 33; this.cam.fov = this.fovOut = clamp(f * Math.max(1, 1.2 / (w / h)), f, 72); this.cam.updateProjectionMatrix(); }
 
   basis(n, side, right) {                                             // racket head to the player's forehand / backhand side, red rubber = forehand
     const z = side === 'fh' ? n : mul(n, -1); let y = add([right * (side === 'fh' ? 1 : -1), 0, 0], [0, 0.55, 0]); y = unit(sub(y, mul(z, dot(y, z)))); const x = cross(y, z); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V3(x), V3(y), V3(z)));
@@ -164,6 +164,7 @@ export class View {
       const q = live ? new THREE.Quaternion(...this.pose.q) : this.basis(g.n, g.side, sim.right(i)); s.q.slerp(q, live ? 1 - Math.exp(-dt * 60) : 1 - Math.exp(-dt * (g.fast >= 1 ? 80 : 16)));
       R.visible = true; R.quaternion.copy(s.q); this.pivot(s, R, g, !!live, dt);
     }
+    const inside = this.inside = !!(this.fp && this.art && this.art.me && sim.P[0].human && !sim.demo); this.head = this.art && this.art.own ? this.art.own(sim, this.rs[0].p, this.rs[0].q, dt, inside) : null;
     if (this.art) { for (const R of this.rackets) R.updateMatrixWorld(true); this.art.update(sim, dt, this.cam); } else this.dummy(sim);
     const b = sim.ball, T = this.trail; this.ball.visible = !!b;
     if (b) { this.ball.position.set(...b.p); const w = Math.hypot(...b.w), a = Math.min(w * dt * sim.K.timeScale * 0.12, 0.6); if (w > 1) this.ball.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(V3(b.w).normalize(), a)); }
@@ -175,12 +176,13 @@ export class View {
     this.net.update(sim.paused ? 0 : dt); if (this.pocket > 0) { this.pocket -= dt; if (b && Math.abs(b.p[2]) < 0.12) this.ball.position.z += this.net.at(b.p[0], b.p[1] - TABLE.height); }
     this.marks = this.marks.filter((m) => { m.t += dt; m.m.scale.setScalar(1 + m.t * 1.6); m.m.material.opacity = Math.max(0, 0.6 - m.t * 1.3); if (m.t < 0.46) return true; this.scene.remove(m.m); m.m.geometry.dispose(); m.m.material.dispose(); return false; });
     this.sparks = this.sparks.filter((f) => { f.t += dt; f.m.quaternion.copy(this.cam.quaternion); f.m.scale.setScalar(1 + f.t * (8 + 22 * f.k)); f.m.material.opacity = Math.max(0, (0.5 + 0.5 * f.k) * (1 - f.t * 5)); if (f.t < 0.2) return true; this.scene.remove(f.m); f.m.geometry.dispose(); f.m.material.dispose(); return false; });
-    const pl = sim.plan, q = this.cue.g, u = pl && !pl.out && pl.to === 0 ? (pl.tIdeal - sim.time) / sim.K.timeScale : 9, on = this.show.cue && u < CUE.show && u > -0.10 && sim.P[0].human && !sim.human.pending && sim.phase === 'rally'; q.visible = on;
+    const inside0 = this.inside; const pl = sim.plan, q = this.cue.g, u = pl && !pl.out && pl.to === 0 ? (pl.tIdeal - sim.time) / sim.K.timeScale : 9, on = this.show.cue && u < CUE.show && u > -0.10 && sim.P[0].human && !sim.human.pending && sim.phase === 'rally'; q.visible = on;
     const sIn = sim.lastShot && sim.lastShot.by === 1 ? sim.lastShot.side_ : 0, ar = this.cue.a, tip = this.show.side && pl && !pl.out && pl.to === 0 && Math.abs(sIn) > 1000 && u < 0.95 && u > -0.05 && sim.P[0].human && !sim.demo && sim.phase === 'rally'; ar.visible = !!tip;          // sidespin: an arrow beside the ring says to which side to play
-    if (tip) { const d = Math.sign(sIn), C = V3(pl.ideal.p), R = new THREE.Vector3(1, 0, 0).applyQuaternion(this.cam.quaternion); ar.position.copy(C).addScaledVector(R, d * 0.17); ar.quaternion.copy(this.cam.quaternion); ar.scale.set(d, 1, 1); ar.material.opacity = clamp((0.95 - u) * 5, 0, 0.95); }
-    if (on) { const k = Math.max(0, u) / CUE.show; q.position.set(...pl.ideal.p); q.quaternion.copy(this.cam.quaternion); q.scale.setScalar(CUE.end + (CUE.start - CUE.end) * k); q.material.opacity = clamp((1 - k) * 2.4, 0, 0.85) * (u < 0 ? 1 + u / 0.10 : 1); q.material.color.set(u < 0.045 ? 0x8dff9a : 0xffe08a); }
+    if (tip) { const d = Math.sign(sIn), C = V3(pl.ideal.p), R = new THREE.Vector3(1, 0, 0).applyQuaternion(this.cam.quaternion); const near = inside0 ? clamp(C.distanceTo(this.cam.position) / 2.7, 0.3, 1) : 1; ar.position.copy(C).addScaledVector(R, d * (0.03 + 0.14 * near)); if (inside0) ar.position.y += 0.02; ar.quaternion.copy(this.cam.quaternion); ar.scale.set(d * near * 0.8, near * 0.8, 1); ar.material.opacity = clamp((0.95 - u) * 5, 0, 0.95); }
+    if (on) { const k = Math.max(0, u) / CUE.show; q.position.set(...pl.ideal.p); q.quaternion.copy(this.cam.quaternion); const near = inside0 ? clamp(q.position.distanceTo(this.cam.position) / 2.7, 0.3, 1) : 1; q.scale.setScalar(CUE.end + (CUE.start * (0.4 + 0.6 * near) - CUE.end) * k); q.material.opacity = clamp((1 - k) * 2.4, 0, 0.85) * (u < 0 ? 1 + u / 0.10 : 1); q.material.color.set(u < 0.045 ? 0x8dff9a : 0xffe08a); }
     this.guide(sim); const c = this.rig.update(sim, sim.paused ? 0 : dt, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : this.show.sway, { p: this.camPos, look: this.art ? ART_CAMERA.look : 1.0 }); this.demoK = (this.demoK || 0) + ((sim.demo ? 1 : 0) - (this.demoK || 0)) * (1 - Math.exp(-dt * 4.5)); if (sim.demo) { const q = this.demoC ? this.demoC.c : [0.2, 1, 1.5]; this.demoCam = sim.demo.view === 'top' ? { p: [0.05, 3.5, 2.75], at: [0.05, 0.8, 0.55] } : { p: [q[0] + 2.05, 1.28, q[2] + 0.75], at: [q[0] - 0.1, 0.98, q[2] - 0.28] }; }          // a lesson is shown from where it is best understood
     if (this.demoCam && this.demoK > 0.002) { const e = this.demoK * this.demoK * (3 - 2 * this.demoK); c.p = lerp3(c.p, this.demoCam.p, e); c.at = lerp3(c.at, this.demoCam.at, e); c.roll *= 1 - e; }
+    if (inside) Object.assign(c, this.eyes.update(sim, sim.paused ? 0 : dt, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : this.show.sway, this.head)); const fov = inside ? c.fov : this.fovOut; if (Math.abs(this.cam.fov - fov) > 0.01) { this.cam.fov = fov; this.cam.updateProjectionMatrix(); }
     this.cam.position.set(...c.p); this.cam.up.set(Math.sin(c.roll), Math.cos(c.roll), 0); this.cam.lookAt(...c.at);
     if (this.art) this.art.film.render(this.scene, this.cam, dt); else this.r.render(this.scene, this.cam);
   }
