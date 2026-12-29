@@ -121,7 +121,7 @@ export function* partner(sim, i, t) {
 /** Launch + racket movement + success chance for one idea. */
 const phi = (x) => { const t = 1 / (1 + 0.2316419 * Math.abs(x)), q = 0.3989423 * Math.exp(-x * x / 2) * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return x > 0 ? 1 - q : q; };
 function tryShot(c, rb, S, tx, dirZ, pace, lv, side, K, stretch, me, pHint = null) {
-  const high = c.p[1] > 1.12 ? 1.1 : 1, L = solveLaunch(c.p, tx, S.z * dirZ, S.sp * pace * high, S.top * pace * (K.SPIN ?? 1), S.side * (tx >= 0 ? -1 : 1) * (K.SPIN ?? 1), dirZ, { minClear: S.clear, high: !!S.high });
+  const high = c.p[1] > 1.12 ? 1.1 : 1, L = solveLaunch(c.p, tx, S.z * dirZ, S.sp * pace * high * (S.sp > 5.5 ? K.BALL ?? 1 : 1), S.top * pace * (K.SPIN ?? 1) * (S.top > 0 ? K.BALL ?? 1 : 1), S.side * (tx >= 0 ? -1 : 1) * (K.SPIN ?? 1), dirZ, { minClear: S.clear, high: !!S.high });
   if (!L || !L.ok) return null;
   const inv = inverseImpact(c, L.v, L.w, rb), speed = len(inv.V), vmax = lv.racket * (side === 'fh' ? 1 : 0.85) * (1 - 0.3 * Math.min(1, stretch));
   if (speed > vmax) { const k = vmax / speed; inv.V = inv.V.map((v) => v * k); }

@@ -10,8 +10,9 @@ import { sfx, unlock } from './audio/sfx.js';
 import { createRemoteHost, drawQR } from './net/host.js';
 
 const $ = (id) => document.getElementById(id), qs = new URLSearchParams(location.search), KEY = 'realtabletennis.lab.v1';
-const PRESET = { easy: [0.97, 0.6, 0.95], std: [0.94, 0.68, 0.8], adv: [0.86, 0.85, 0.4], raw: [0, 0.7, 0] };          // face help, time, sidespin help
-let cfg = { mode: 'match', style: 'looper', level: 1, assist: 0.94, ts: 0.68, spin: 'mix', fspeed: 0.4, drill: 'fhDrive', spread: 0.3, sway: 1, spinx: 1, curve: 2.5, shelp: 0.8, stip: true, lesson: 'see', learned: {}, cue: true, art: 'real', bias: DEFAULTS.BIAS0 }; try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { /* */ }
+const PRESET = { easy: [0.97, 0.7, 0.95, 0.85], std: [0.94, 0.8, 0.8, 0.87], adv: [0.86, 0.9, 0.4, 0.95], raw: [0, 1, 0, 1] };          // face help, time, sidespin help, speed of the opponent's balls
+let cfg = { mode: 'match', style: 'looper', level: 1, assist: 0.94, ts: 0.8, ballx: 0.87, spin: 'mix', fspeed: 0.4, drill: 'fhDrive', spread: 0.3, sway: 1, spinx: 1, curve: 1.5, shelp: 0.8, stip: true, lesson: 'see', learned: {}, cue: true, art: 'real', bias: DEFAULTS.BIAS0 }; try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { /* */ }
+if (!(cfg.v >= 2)) Object.assign(cfg, { v: 2, assist: 0.94, ts: 0.8, ballx: 0.87, shelp: 0.8, curve: 1.5 });          // settings from the slow-motion versions do not fit any more
 if (!STYLES[cfg.style]) cfg.style = 'looper';
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) { /* */ } };
 { const a = qs.get('art'); if (['real', 'anime', 'lab'].includes(a)) cfg.art = a; } if (!['real', 'anime', 'lab'].includes(cfg.art)) cfg.art = 'real';
@@ -20,7 +21,7 @@ const view = new View($('gl'), cfg.art, cfg.style, (l) => { const e = $('art-st'
 function newSim() {
   if (sim) keepShots(); const other = { looper: 'chopper', chopper: 'looper', speed: 'tricky', tricky: 'speed' }[cfg.style];
   const lesson = started && cfg.mode === 'teach' ? LESSONS.find((l) => l.id === cfg.lesson) || LESSONS[0] : null; if (tutor) teachLog.push(...tutor.log); tutor = null;
-  sim = new Sim({ mode: lesson ? 'feed' : started ? cfg.mode : 'match', seed: (Math.random() * 1e9) | 0, styles: [other, cfg.style], levels: [Math.max(2, cfg.level), cfg.level], hands: [hand, 'R'], feed: lesson ? {} : { spin: cfg.spin, speed: cfg.fspeed, drill: cfg.drill, spread: cfg.spread }, tuning: { ASSIST: lesson ? 0.75 : cfg.assist, timeScale: lesson ? lesson.ts : cfg.ts, SPIN: lesson ? 1 : cfg.spinx, SIDE_HELP: lesson ? 0.2 : cfg.shelp, BIAS0: cfg.bias } });
+  sim = new Sim({ mode: lesson ? 'feed' : started ? cfg.mode : 'match', seed: (Math.random() * 1e9) | 0, styles: [other, cfg.style], levels: [Math.max(2, cfg.level), cfg.level], hands: [hand, 'R'], feed: lesson ? {} : { spin: cfg.spin, speed: cfg.fspeed, drill: cfg.drill, spread: cfg.spread }, tuning: { ASSIST: lesson ? 0.75 : cfg.assist, timeScale: lesson ? lesson.ts : cfg.ts, BALL: lesson ? 0.8 : cfg.ballx, SPIN: lesson ? 1 : cfg.spinx, SIDE_HELP: lesson ? 0.2 : cfg.shelp, BIAS0: cfg.bias } });
   if (lesson) { tutor = new Tutor(sim, lesson.id); tutor.say(lesson.name, lesson.text); } view.show.cue = cfg.cue && !(lesson && lesson.type === 'quiz'); view.show.side = lesson ? false : cfg.stip; document.body.classList.toggle('teaching', !!lesson); $('teach').hidden = !lesson; teachUi();
   view.setOpponent(STYLES[cfg.style].color, cfg.style); $('ideas').innerHTML = ''; $('why').textContent = ''; $('shot').innerHTML = ''; paintScore(); window.__lab = { sim, view, cfg, get host() { return host; }, get tutor() { return tutor; } };
 }
@@ -66,10 +67,11 @@ slider('sway', 'sway', (v) => ['关', '轻', '标准', '强'][Math.round(v * 2)]
 const SIDE_CM = 61;                                                  // measured: how far a strong sidespin ball (2700 rpm) goes astray if it is hit as usual and nothing is corrected
 function spinUi() { cfg.curve = Math.max(1, Math.min(3, cfg.curve)); PHYS.curve = cfg.curve; if (cfg.mode !== 'teach') { sim.K.SPIN = cfg.spinx; sim.K.SIDE_HELP = cfg.shelp; } view.show.side = cfg.stip; const cm = Math.round(SIDE_CM * (1 - cfg.shelp) * cfg.spinx); $('spin-t').textContent = `强侧旋照常打，球会偏约 ${cm} 厘米${cm > 45 ? '，靠边的球会出界' : cm < 8 ? '，基本不用管' : ''}。空中弧线约 ${Math.round(13 * cfg.curve * cfg.spinx)} 厘米${cfg.curve > 1 ? `，是真实的 ${cfg.curve} 倍` : '，和真实一样'}。`; }
 slider('spinx', 'spinx', (v) => Math.round(v * 100) + '%', () => spinUi()); slider('curve', 'curve', (v) => (v <= 1 ? '真实' : v + ' 倍'), () => spinUi()); const pH = slider('shelp', 'shelp', (v) => Math.round(v * 100) + '%', () => spinUi()); $('stip').checked = cfg.stip; $('stip').onchange = (e) => { cfg.stip = e.target.checked; save(); spinUi(); };
-const tune = () => { sim.K.ASSIST = cfg.assist; sim.K.timeScale = cfg.ts; paintPreset(); };
+const tune = () => { sim.K.ASSIST = cfg.assist; if (cfg.mode !== 'teach') { sim.K.timeScale = cfg.ts; sim.K.BALL = cfg.ballx; } paintPreset(); };
 const pA = slider('assist', 'assist', (v) => Math.round(v * 100) + '%', tune), pT = slider('ts', 'ts', (v) => Math.round(v * 100) + '%', tune);
+const pB = slider('ballx', 'ballx', (v) => Math.round(v * 100) + '%', tune);
 function paintPreset() { for (const b of $('preset').children) { const [a, t] = PRESET[b.dataset.v]; b.classList.toggle('on', Math.abs(a - cfg.assist) < 0.03 && Math.abs(t - cfg.ts) < 0.01); } }
-$('preset').onclick = (e) => { const p = PRESET[e.target.dataset.v]; if (!p) return; [cfg.assist, cfg.ts, cfg.shelp] = p; pA(); pT(); pH(); spinUi(); save(); tune(); e.target.blur(); };
+$('preset').onclick = (e) => { const p = PRESET[e.target.dataset.v]; if (!p) return; [cfg.assist, cfg.ts, cfg.shelp, cfg.ballx] = p; pA(); pT(); pH(); pB(); spinUi(); save(); tune(); e.target.blur(); };
 $('cue').checked = view.show.cue = cfg.cue; $('cue').onchange = (e) => { cfg.cue = view.show.cue = e.target.checked; save(); };
 $('toggle').onclick = () => { document.body.classList.toggle('noside'); view.resize(); };
 
