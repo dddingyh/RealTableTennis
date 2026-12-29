@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>乒乓实验室</title>
+<link rel="stylesheet" href="css/style.css?v=a1c02691">
+<script type="importmap">{"imports":{"./src/audio/sfx.js":"./src/audio/sfx.js?v=a1c02691","./src/config.js":"./src/config.js?v=a1c02691","./src/controller/app.js":"./src/controller/app.js?v=a1c02691","./src/controller/imu_sim.js":"./src/controller/imu_sim.js?v=a1c02691","./src/controller/motion.js":"./src/controller/motion.js?v=a1c02691","./src/game/ai.js":"./src/game/ai.js?v=a1c02691","./src/game/coach.js":"./src/game/coach.js?v=a1c02691","./src/game/rng.js":"./src/game/rng.js?v=a1c02691","./src/game/sim.js":"./src/game/sim.js?v=a1c02691","./src/game/styles.js":"./src/game/styles.js?v=a1c02691","./src/input/desktop.js":"./src/input/desktop.js?v=a1c02691","./src/main.js":"./src/main.js?v=a1c02691","./src/net/client.js":"./src/net/client.js?v=a1c02691","./src/net/host.js":"./src/net/host.js?v=a1c02691","./src/net/protocol.js":"./src/net/protocol.js?v=a1c02691","./src/net/transport.js":"./src/net/transport.js?v=a1c02691","./src/physics/ball.js":"./src/physics/ball.js?v=a1c02691","./src/physics/racket.js":"./src/physics/racket.js?v=a1c02691","./src/physics/solve.js":"./src/physics/solve.js?v=a1c02691","./src/physics/vec.js":"./src/physics/vec.js?v=a1c02691","./src/ui/fx.js":"./src/ui/fx.js?v=a1c02691","./src/view/art/arena.js":"./src/view/art/arena.js?v=a1c02691","./src/view/art/film.js":"./src/view/art/film.js?v=a1c02691","./src/view/art/human.js":"./src/view/art/human.js?v=a1c02691","./src/view/art/index.js":"./src/view/art/index.js?v=a1c02691","./src/view/art/kit.js":"./src/view/art/kit.js?v=a1c02691","./src/view/art/places.js":"./src/view/art/places.js?v=a1c02691","./src/view/art/stroke.js":"./src/view/art/stroke.js?v=a1c02691","./src/view/camera.js":"./src/view/camera.js?v=a1c02691","./src/view/net.js":"./src/view/net.js?v=a1c02691","./src/view/scene.js":"./src/view/scene.js?v=a1c02691","../vendor/three/extras.js":"../vendor/three/extras.js?v=a1c02691","../vendor/three/three.module.min.js":"../vendor/three/three.module.min.js?v=a1c02691"}}</script>
+</head>
+<body>
+<div id="stage">
+  <canvas id="gl"></canvas><canvas id="fx"></canvas>
+  <div id="score" aria-live="polite"><span class="who" id="n0">你</span><b id="p0">0</b><i id="srv"></i><b id="p1">0</b><span class="who" id="n1"></span></div>
+  <div id="incoming"></div>
+  <div id="pop"><strong></strong><span></span></div>
+  <div id="shot"></div>
+  <div id="teach" hidden><div class="hd"><b id="t-name"></b><span id="t-dots"></span></div><div class="bd"><div><strong id="t-title"></strong><p id="t-text"></p><div id="t-opts"></div><button id="t-again" hidden>再看示范</button></div><div id="t-face" hidden><svg viewBox="-60 -60 120 120" width="132" height="132" aria-hidden="true"><circle r="54" fill="none" stroke="rgba(255,255,255,.16)"/><path id="tf-range" fill="rgba(90,220,130,.34)"/><line x1="0" y1="50" x2="0" y2="-50" stroke="rgba(255,255,255,.25)" stroke-dasharray="3 4"/><g id="tf-r"><rect x="-3.5" y="-46" width="7" height="58" rx="3.5" fill="#ff5148"/><rect x="-3" y="12" width="6" height="26" rx="3" fill="#d9ad73"/></g><path d="M38 -2 h16 m-6 -5 l6 5 -6 5" fill="none" stroke="#ffd35c" stroke-width="2.5"/></svg><em id="tf-t"></em></div></div></div>
+  <button id="toggle" aria-label="收起或展开面板">面板</button>
+  <div id="keys">鼠标快速甩动 = 挥拍（往上甩拉上旋，往下甩搓下旋，斜着甩变线）　键盘 <kbd>空格</kbd> 拉 <kbd>K</kbd> 攻 <kbd>L</kbd> 搓 <kbd>I</kbd> 扣，按住 <kbd>←</kbd> <kbd>→</kbd> 变线　<kbd>P</kbd> 暂停</div>
+</div>
+<aside id="side">
+  <section>
+    <div class="seg" id="mode"><button data-v="match">对打</button><button data-v="teach">教学</button><button data-v="feed">练习</button><button data-v="demo">看 AI</button></div>
+  </section>
+  <section id="teachbox" hidden><h2>教学：旋转</h2><div id="lessons"></div></section>
+  <section>
+    <h2>视角</h2>
+    <div class="seg" id="eye"><button data-v="in">第一人称</button><button data-v="out">身后</button></div>
+    <p id="eye-t"></p>
+  </section>
+  <section>
+    <h2>画风</h2>
+    <div class="seg" id="art"><button data-v="final">决赛夜</button><button data-v="real">真实</button><button data-v="anime">日漫</button><button data-v="lab">实验室</button></div><p id="art-st"></p>
+  </section>
+  <section id="opp">
+    <h2>对手</h2>
+    <div id="styles"></div>
+    <label class="f"><span>水平</span><input type="range" id="level" min="0" max="4" step="1"><output id="level-o"></output></label>
+  </section>
+  <section id="brain"><h2>对手在想什么</h2><p id="why"></p><ol id="ideas"></ol></section>
+  <section id="feedbox" hidden>
+    <h2>练什么</h2>
+    <div id="drills"></div>
+    <p id="tip"></p>
+    <div class="seg" id="spin"><button data-v="mix">混合</button><button data-v="top">上旋</button><button data-v="back">下旋</button><button data-v="side">侧旋</button><button data-v="flat">不转</button></div>
+    <label class="f"><span>球速</span><input type="range" id="fspeed" min="0" max="1" step="0.05"><output id="fspeed-o"></output></label>
+    <label class="f" id="spread-f"><span>落点变化</span><input type="range" id="spread" min="0" max="1" step="0.1"><output id="spread-o"></output></label>
+  </section>
+  <section>
+    <h2>手感</h2>
+    <div class="seg" id="preset"><button data-v="easy">轻松</button><button data-v="std">标准</button><button data-v="adv">进阶</button><button data-v="raw">纯物理</button></div>
+    <label class="f"><span>拍面辅助</span><input type="range" id="assist" min="0" max="1" step="0.05"><output id="assist-o"></output></label>
+    <label class="f"><span>时间流速</span><input type="range" id="ts" min="0.5" max="1" step="0.05"><output id="ts-o"></output></label>
+    <label class="f"><span>对手球速</span><input type="range" id="ballx" min="0.5" max="1" step="0.02"><output id="ballx-o"></output></label>
+    <label class="f"><span>镜头动感</span><input type="range" id="sway" min="0" max="1.5" step="0.5"><output id="sway-o"></output></label>
+    <label class="c"><input type="checkbox" id="cue" checked>显示击球时机圈</label>
+  </section>
+  <section>
+    <h2>旋转</h2>
+    <label class="f"><span>对手转速</span><input type="range" id="spinx" min="0.3" max="1.4" step="0.1"><output id="spinx-o"></output></label>
+    <label class="f"><span>侧旋弧度</span><input type="range" id="curve" min="1" max="3" step="0.5"><output id="curve-o"></output></label>
+    <label class="f"><span>自动修正</span><input type="range" id="shelp" min="0" max="1" step="0.05"><output id="shelp-o"></output></label>
+    <p id="spin-t"></p>
+    <label class="c"><input type="checkbox" id="stip">侧旋时标出该往哪边打</label>
+  </section>
+  <section id="phone">
+    <h2>手机球拍 <em id="ph-st"></em></h2>
+    <div id="ph-body"><button id="ph-go" class="btn">连接手机</button><canvas id="qr" hidden></canvas><p id="ph-msg"></p></div>
+  </section>
+  <section id="data"><h2>你的数据</h2><dl id="stats"></dl><p id="losses"></p><button id="copy" class="btn ghost">复制数据</button></section>
+</aside>
+<div id="intro"><div>
+  <h1>乒乓实验室 · 第一人称</h1>
+  <div id="i-qrbox"><canvas id="i-qr"></canvas><div><p id="i-st">正在准备二维码…</p><p id="i-code"></p></div></div>
+  <div class="go"><button id="i-mouse" class="btn ghost">不用手机，先用鼠标打</button><button id="i-demo" class="btn ghost">看 AI 对打</button></div>
+</div></div>
+<script type="module" src="src/main.js?v=a1c02691"></script>
+</body>
+</html>
