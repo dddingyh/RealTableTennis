@@ -21,3 +21,9 @@ No photograph is part of the game. The hall (`assets/final`, built by `tools/ble
 - "Cpen fh bh.png", "TT-Griffhaltung JapPenholder VH k.jpg", "Imp.cinese1-3.JPG", "Imp.europea1-2.JPG", Wikimedia Commons: https://commons.wikimedia.org/wiki/Category:Table_tennis_bats
 
 Words and patterns on the cloth are our own; Olympic rings, event logos and sponsors are left out on purpose.
+
+### Semi-final evening (`assets/semi`)
+
+Built by the same script (`show_court.py ... night`). Table, base, fence, end wall and floor were measured in press photographs of the last rounds, looked at for reference only; none of them is in this repository or in the game:
+Xinhua, 2 August 2024 (semi-final): http://www.news.cn/sports/20240802/be6bbc8e1c3543cebbd46f085e464efd/c.html · Xinhua, 5 August 2024 (with pictures of the quarter-final of 1 August): http://www.news.cn/sports/20240805/0402070ad6764ae5bf4f273e856a8e57/c.html
+Side stands and the width of the court are not visible in them and are our assumption.

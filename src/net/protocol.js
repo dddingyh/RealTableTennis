@@ -2,22 +2,12 @@
 import { PROTOCOL_VERSION } from '../config.js';
 
 export { PROTOCOL_VERSION };
-// 31 unambiguous characters (no 0 O 1 I L). 31^6 ~ 8.9e8 codes.
-export const ROOM_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-export const ROOM_CODE_LEN = 6;
+// Four digits: quick to type, and both sides remember them, so that a pair finds each other again without a scan.
+export const ROOM_CODE_LEN = 4;
 
-export function makeRoomCode(rand = Math.random) {
-  let s = '';
-  for (let i = 0; i < ROOM_CODE_LEN; i++) s += ROOM_ALPHABET[Math.floor(rand() * ROOM_ALPHABET.length) % ROOM_ALPHABET.length];
-  return s;
-}
-// Accepts user input / URL parameter; maps look-alikes (O->0 is not valid either, so just uppercase + strip).
-export function normalizeRoomCode(s) {
-  const c = String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (c.length !== ROOM_CODE_LEN) return null;
-  for (const ch of c) if (!ROOM_ALPHABET.includes(ch)) return null;
-  return c;
-}
+export function makeRoomCode(rand = Math.random) { let s = ''; for (let i = 0; i < ROOM_CODE_LEN; i++) s += Math.floor(rand() * 10) % 10; return s; }
+/** User input or URL parameter -> four digits or null (full-width digits of a Chinese keyboard are fine). */
+export function normalizeRoomCode(s) { const c = String(s || '').replace(/[\uff10-\uff19]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 0xfee0)).replace(/[\s-]/g, ''); return /^\d{4}$/.test(c) ? c : null; }
 
 const TIMINGS = ['early', 'perfect', 'late', 'whiff'];
 const str = (x, n = 16) => (typeof x === 'string' ? x.slice(0, n) : '');

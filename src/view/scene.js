@@ -94,7 +94,8 @@ export class View {
   resize() { const c = this.r.domElement, w = c.clientWidth || 1, h = c.clientHeight || 1; this.r.setSize(w, h, false); this.cam.aspect = w / h; if (this.art) this.art.film.size(w, h); const f = this.art ? ART_CAMERA.fov : 33; this.cam.fov = this.fovOut = clamp(f * Math.max(1, 1.2 / (w / h)), f, 72); this.cam.updateProjectionMatrix(); }
 
   /** First person: how much the ball decides where the hand is. Between the strokes the arm simply follows the phone. */
-  nearBall(sim) { const st = sim.P[0].stroke, pl = sim.plan, t = sim.time, up = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }; if (sim.phase === 'serve' && sim.server === 0) return 1; let w = 0; if (st && st.kind !== 'miss') w = 1 - up((t - st.t - 0.16) / 0.3); if (pl && !pl.out && pl.to === 0 && sim.phase === 'rally') w = Math.max(w, up((0.50 - (pl.tIdeal - t)) / 0.30)); return w; }
+  nearBall(sim) { const st = sim.P[0].stroke, pl = sim.plan, t = sim.time, up = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }; if (sim.phase === 'serve' && sim.server === 0) return up((sim.tossClock ?? -1) / 0.25);          // the racket waits beside the ball, not in front of it
+    let w = 0; if (st && st.kind !== 'miss') w = 1 - up((t - st.t - 0.16) / 0.3); if (pl && !pl.out && pl.to === 0 && sim.phase === 'rally') w = Math.max(w, up((0.50 - (pl.tIdeal - t)) / 0.30)); return w; }
   basis(n, side, right) {                                             // racket head to the player's forehand / backhand side, red rubber = forehand
     const z = side === 'fh' ? n : mul(n, -1); let y = add([right * (side === 'fh' ? 1 : -1), 0, 0], [0, 0.55, 0]); y = unit(sub(y, mul(z, dot(y, z)))); const x = cross(y, z); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V3(x), V3(y), V3(z)));
   }
