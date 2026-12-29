@@ -131,7 +131,7 @@ finish(shorts,lambda p:mix(np.broadcast_to(hexc(SC[0]),p.shape),hexc(SC[1]),st(.
 if b.data.shape_keys:                                                                      # the body as it is shaped, not the neutral one
     _k=b.shape_key_add(name='_mix',from_mix=True);bc=np.empty(len(b.data.vertices)*3,np.float32);_k.data.foreach_get('co',bc);bc=bc.reshape(-1,3).astype(float);b.shape_key_remove(_k)
 else:bc=co(b)
-vg=b.vertex_groups.new(name='hide');sh=co(shirt);so=co(shorts);hz=so[:,2].min()+.075;nz=rig.data.bones['neck_01'].head_local.z;sl=np.quantile(abs(sh[:,0]),.999);arm_=sh[abs(sh[:,0])>sl-.03];ids=[i for i,q in enumerate(bc) if (hz<q[2]<nz-.035 and abs(q[0])<xs-.005) or (xs-.005<=abs(q[0])<sl-.10 and q[2]>arm_[:,2].min()-.02) or (hz<q[2]<so[:,2].max()+.02 and abs(q[0])<.30)];vg.add(ids,1,'REPLACE');mk=b.modifiers.new('hideshirt','MASK');mk.vertex_group='hide';mk.invert_vertex_group=True
+vg=b.vertex_groups.new(name='hide');sh=co(shirt);so=co(shorts);hz=so[:,2].min()+.075;nz=rig.data.bones['neck_01'].head_local.z;sl=np.quantile(abs(sh[:,0]),.999);arm_=sh[abs(sh[:,0])>sl-.03];ids=[i for i,q in enumerate(bc) if (hz<q[2]<nz-.085 and abs(q[0])<xs-.005) or (xs-.005<=abs(q[0])<sl-.10 and q[2]>arm_[:,2].min()-.02) or (hz<q[2]<so[:,2].max()+.02 and abs(q[0])<.30)];vg.add(ids,1,'REPLACE');mk=b.modifiers.new('hideshirt','MASK');mk.vertex_group='hide';mk.invert_vertex_group=True
 for md in b.modifiers:
     if md.type=='MASK':md.show_viewport=md.show_render=not ('Delete' in md.name and 'trunks' in md.name)
 def regrade(o,fn,name,size):
