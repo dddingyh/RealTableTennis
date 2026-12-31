@@ -82,14 +82,19 @@ function startSim() {
   window.addEventListener('keydown', (e) => { const k = STROKES[+e.key - 1]; if (k) sim.swing(k); });
 }
 // four digits, remembered: opening the page again is enough, and another number can be typed at any time
-const roomIn = $('room'); roomIn.value = S.room || ''; if (S.room) save();
-roomIn.oninput = () => { const c = normalizeRoomCode(roomIn.value); if (!c) { if (S.room && client) { client.close(); client = null; } S.room = null; $('hint').textContent = roomIn.value ? '号码是 4 位数字' : ''; return; } if (c === S.room && client) return; S.room = c; save(); if (client) client.close(); client = null; connect(); roomIn.blur(); };
+// The number is typed on buttons of our own: a text field would leave something to undo, and iOS then asks "undo typing?" at every shake of the phone.
+let typed = S.room || ''; const roomIn = $('room'), pad = $('pad'); if (S.room) save();
+pad.innerHTML = [1, 2, 3, 4, 5, '←', 6, 7, 8, 9, 0].map((k) => `<button type="button" data-k="${k}">${k}</button>`).join('');
+const paintRoom = (open) => { roomIn.dataset.v = typed; roomIn.innerHTML = [0, 1, 2, 3].map((i) => `<i${open && i === typed.length ? ' class="on"' : ''}>${typed[i] || ''}</i>`).join(''); pad.hidden = !open; };
+const typeRoom = (v) => { typed = v; const c = normalizeRoomCode(typed); paintRoom(!c); if (!c) { if (client) { client.close(); client = null; } S.room = null; $('hint').textContent = typed ? '号码是 4 位数字' : '输入电脑上显示的 4 位数字'; return; } if (c === S.room && client) return; S.room = c; save(); if (client) client.close(); client = null; connect(); };
+pad.onclick = (e) => { const k = e.target.dataset.k; if (k === undefined) return; typeRoom(k === '←' ? typed.slice(0, -1) : (typed + k).slice(0, 4)); };
+roomIn.onclick = () => typeRoom(''); paintRoom(!S.room);
 if (S.room) connect();
-$('swap').onclick = $('swap2').onclick = () => { S.playing = false; if (client) client.close(); client = null; S.room = null; show('s-intro'); roomIn.value = ''; $('hint').textContent = '输入电脑上显示的 4 位数字'; roomIn.focus(); };
+$('swap').onclick = $('swap2').onclick = () => { S.playing = false; if (client) client.close(); client = null; S.room = null; show('s-intro'); typeRoom(''); };
 $('start').onclick = async () => {
   audio(); const h = $('hint'); let p = null, o = null;
   if (!SIM) { try { p = DeviceMotionEvent.requestPermission ? DeviceMotionEvent.requestPermission() : null; } catch (e) { /* no sensor API */ } try { o = DeviceOrientationEvent.requestPermission ? DeviceOrientationEvent.requestPermission() : null; } catch (e) { /* */ } }
-  if (!S.room) { S.room = normalizeRoomCode($('room').value); if (!S.room) { h.textContent = '请输入电脑画面上的 4 位数字'; roomIn.focus(); return; } save(); }
+  if (!S.room) { h.textContent = '请输入电脑画面上的 4 位数字'; paintRoom(true); return; }
   try { if (p && (await p) !== 'granted') throw 0; } catch (e) { h.textContent = '没有动作感应权限。请刷新此页，并在弹窗里选“允许”。'; return; }
   try { await o; } catch (e) { /* optional */ }
   if (!client) connect();

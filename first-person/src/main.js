@@ -1,4 +1,5 @@
 import { Sim, DEFAULTS } from './game/sim.js';
+import { ABILITIES, abilities, rank } from './game/player.js';
 import { STYLES, LEVELS, DRILLS, SHOT_CN } from './game/styles.js';
 import { PHYS } from './physics/ball.js';
 import { Tutor, LESSONS, diagnose, REASON } from './game/coach.js';
@@ -11,7 +12,7 @@ import { createRemoteHost, drawQR } from './net/host.js';
 
 const $ = (id) => document.getElementById(id), qs = new URLSearchParams(location.search), KEY = 'realtabletennis.fp.v1';
 const PRESET = { easy: [0.97, 0.7, 0.95, 0.85], std: [0.94, 0.8, 0.8, 0.87], adv: [0.86, 0.9, 0.4, 0.95], raw: [0, 1, 0, 1] };          // face help, time, sidespin help, speed of the opponent's balls
-let cfg = { mode: 'match', style: 'speed', level: 1, assist: 0.94, ts: 0.8, ballx: 0.87, spin: 'mix', fspeed: 0.4, drill: 'fhDrive', spread: 0.3, sway: 1, spinx: 1, curve: 1.5, shelp: 0.8, stip: true, lesson: 'see', learned: {}, cue: true, art: 'semi', eye: 'in', screen: 'fh', bias: DEFAULTS.BIAS0 }; try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { /* */ }
+let cfg = { mode: 'match', style: 'speed', level: 1, assist: 0.94, ts: 0.8, ballx: 0.87, spin: 'mix', fspeed: 0.4, drill: 'fhDrive', spread: 0.3, sway: 1, spinx: 1, curve: 1.5, shelp: 0.8, stip: true, lesson: 'see', learned: {}, cue: true, me: {}, art: 'semi', eye: 'in', screen: 'fh', bias: DEFAULTS.BIAS0 }; try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { /* */ }
 if (cfg.v === 2) { cfg.v = 3; if (cfg.art === 'final') cfg.art = 'semi'; }          // the new hall is what people should see first
 if (!(cfg.v >= 2)) Object.assign(cfg, { v: 3, assist: 0.94, ts: 0.8, ballx: 0.87, shelp: 0.8, curve: 1.5 });          // settings from the slow-motion versions do not fit any more
 if (!STYLES[cfg.style]) cfg.style = 'looper';
@@ -58,7 +59,7 @@ function faceGauge() {
 }
 function modeUi() { const te = cfg.mode === 'teach'; $('teachbox').hidden = !te; $('feedbox').hidden = cfg.mode !== 'feed'; $('opp').hidden = cfg.mode === 'feed' || te; $('brain').hidden = cfg.mode === 'feed' || te; $('data').hidden = cfg.mode === 'demo'; }
 $('styles').innerHTML = Object.entries(STYLES).map(([k, s]) => `<button data-v="${k}"><b>${s.name}</b><small>${s.tag}</small></button>`).join('');
-const eyeUi = () => { view.fp = cfg.eye === 'in'; $('eye-t').textContent = view.fp && !['semi', 'final'].includes(cfg.art) ? '第一人称目前只在“半决赛”和“小组赛”里有。' : ''; }; seg('eye', 'eye', eyeUi); eyeUi(); const scrUi = () => { view.flip = cfg.screen === 'bh'; }; seg('screen', 'screen', scrUi); scrUi();
+const eyeUi = () => { view.fp = cfg.eye === 'in'; $('eye-t').textContent = view.fp && !['semi', 'final'].includes(cfg.art) ? '第一人称目前只在“半决赛”和“小组赛”里有。' : ''; }; seg('eye', 'eye', eyeUi); eyeUi(); const scrUi = () => { view.flip = cfg.screen === 'bh'; if (view.art && view.art.hands) view.art.hands.reset(); }; const paintScreen = seg('screen', 'screen', () => { view.autoFlip = false; scrUi(); }); scrUi(); view.onFlip = (f) => { cfg.screen = f ? 'bh' : 'fh'; save(); paintScreen(); };          // found out while playing; a choice by hand always wins
 seg('art', 'art', () => { artUi(); view.setArt(cfg.art); });
 const paintStyles = seg('styles', 'style', () => newSim());
 function slider(id, k, fmt, fn) { const i = $(id), o = $(id + '-o'); const p = () => { i.value = cfg[k]; o.textContent = fmt(cfg[k]); }; i.oninput = () => { cfg[k] = +i.value; o.textContent = fmt(cfg[k]); save(); fn(); }; p(); return p; }
@@ -69,7 +70,8 @@ slider('sway', 'sway', (v) => ['关', '轻', '标准', '强'][Math.round(v * 2)]
 const SIDE_CM = 61;                                                  // measured: how far a strong sidespin ball (2700 rpm) goes astray if it is hit as usual and nothing is corrected
 function spinUi() { cfg.curve = Math.max(1, Math.min(3, cfg.curve)); PHYS.curve = cfg.curve; if (cfg.mode !== 'teach') { sim.K.SPIN = cfg.spinx; sim.K.SIDE_HELP = cfg.shelp; } view.show.side = cfg.stip; const cm = Math.round(SIDE_CM * (1 - cfg.shelp) * cfg.spinx); $('spin-t').textContent = `强侧旋照常打，球会偏约 ${cm} 厘米${cm > 45 ? '，靠边的球会出界' : cm < 8 ? '，基本不用管' : ''}。空中弧线约 ${Math.round(13 * cfg.curve * cfg.spinx)} 厘米${cfg.curve > 1 ? `，是真实的 ${cfg.curve} 倍` : '，和真实一样'}。`; }
 slider('spinx', 'spinx', (v) => Math.round(v * 100) + '%', () => spinUi()); slider('curve', 'curve', (v) => (v <= 1 ? '真实' : v + ' 倍'), () => spinUi()); const pH = slider('shelp', 'shelp', (v) => Math.round(v * 100) + '%', () => spinUi()); $('stip').checked = cfg.stip; $('stip').onchange = (e) => { cfg.stip = e.target.checked; save(); spinUi(); };
-const tune = () => { sim.K.ASSIST = cfg.assist; if (cfg.mode !== 'teach') { sim.K.timeScale = cfg.ts; sim.K.BALL = cfg.ballx; } paintPreset(); };
+const tune = () => { const ab = abilities(cfg.me); sim.K.HUMAN_VMAX = ab.feet; sim.K.HUMAN_REACT = ab.react; sim.K.ASSIST = cfg.assist; if (cfg.mode !== 'teach') { sim.K.timeScale = cfg.ts; sim.K.BALL = cfg.ballx; } paintPreset(); };
+{ const A = ABILITIES.feet, i = $('feet'), p = () => { const v = cfg.me.feet ?? A.base; i.value = v; $('feet-o').textContent = v.toFixed(1); $('feet-t').textContent = `现在每秒最多跑 ${v.toFixed(1)} 米，相当于“${rank('feet', v)}”。没到位时，力量、旋转和控制都会变差；差太多就够不着。`; }; i.min = A.min; i.max = A.max; i.step = A.step; i.oninput = () => { cfg.me.feet = +i.value; p(); save(); tune(); }; p(); }
 const pA = slider('assist', 'assist', (v) => Math.round(v * 100) + '%', tune), pT = slider('ts', 'ts', (v) => Math.round(v * 100) + '%', tune);
 const pB = slider('ballx', 'ballx', (v) => Math.round(v * 100) + '%', tune);
 function paintPreset() { for (const b of $('preset').children) { const [a, t] = PRESET[b.dataset.v]; b.classList.toggle('on', Math.abs(a - cfg.assist) < 0.03 && Math.abs(t - cfg.ts) < 0.01); } }
@@ -80,7 +82,7 @@ $('toggle').onclick = () => { document.body.classList.toggle('noside'); view.res
 // ------------------------------------------------------------------ HUD
 const board = () => (sim.mode === 'feed' ? [sim.streak, sim.best] : sim.score);
 function paintScore() { const [a, b] = board(), fd = sim.mode === 'feed'; $('p0').textContent = a; $('p1').textContent = b; $('srv').className = fd ? '' : 's' + sim.server; $('n0').textContent = fd ? '连续上台' : sim.P[0].human ? '你' : sim.P[0].style.name; $('n1').textContent = fd ? '最好' : `${sim.P[1].style.name}·${sim.P[1].level.name}`; }
-function pop(a, b = '', ms = 1000, cls = '') { const p = $('pop'); p.children[0].textContent = a; p.children[0].className = cls; p.children[1].textContent = b; p.className = 'on'; clearTimeout(pop.t); pop.t = setTimeout(() => { p.className = ''; }, ms); }
+function pop(a, b = '', ms = 1000, cls = '') { const p = $('pop'); p.children[0].textContent = a; p.children[1].textContent = b; p.className = 'on ' + cls; $('incoming').className = ''; clearTimeout(pop.t); pop.t = setTimeout(() => { p.className = ''; }, ms); }
 const sideText = (s) => (Math.abs(s || 0) < 700 ? '' : `侧旋 ${Math.round(Math.abs(s) / 100) * 100}，往${s > 0 ? '右' : '左'}拐`);
 const spinText = (t) => (Math.abs(t) < 400 ? '不转' : `${t > 0 ? '上旋' : '下旋'} ${Math.round(Math.abs(t) / 100) * 100} 转/分`), cls = (t) => (t > 700 ? 'top' : t < -500 ? 'back' : '');
 const WHY = { net: '下网', out: '出界', own: '没过网', serve: '发球失误', winner: '得分' }, MISS = { early: ['挥早了', '等圈合拢再挥'], late: ['挥晚了', '再早一点'], reach: ['没够着', ''] };
@@ -91,10 +93,10 @@ function onEvents() {
       sfx.racket(e.speed); { const k = Math.max(0, Math.min(1, (e.speed - 8) / 8)), q = view.project(e.pos); view.impact(e.pos, k); fx.hit(q[0], q[1], k); } if (Math.abs(e.top) > 2800) sfx.brush(); const me = e.by === 0 && sim.P[0].human;
       if (me && !sim.demo) {
         $('incoming').className = ''; const err = e.errPitch, head = `<b>${e.kind === 'serve' && e.label ? '发球 · ' + e.label : SHOT_CN[e.kind] || '击球'}</b>　${Math.round(e.speed * 3.6)} km/h<br><span class="${cls(e.top)}">${spinText(e.top)}</span>${sideText(e.side_) ? `<br><span class="side">${sideText(e.side_)}</span>` : ''}`; const dr = sim.drill, weak = dr && dr.aim && e.kind !== 'serve' && (dr.aim > 0 ? e.top < dr.aim * 0.5 : e.top > dr.aim * 0.4);
-        $('shot').innerHTML = head + (e.kind === 'serve' ? '' : `<br>时机 ${Math.abs(e.timingMs) < 1 ? '正好' : (e.timingMs < 0 ? '早 ' : '晚 ') + Math.abs(Math.round(e.timingMs)) + ' ms'}` + (e.live && phoneLive() ? `<br>拍面${err > 0 ? '偏后仰' : '偏前倾'} ${Math.abs(err).toFixed(0)}°，辅助修正 ${Math.abs(e.assist).toFixed(0)}°` : ''));
+        $('shot').innerHTML = head + (e.kind === 'serve' ? '' : `${e.foot < 0.85 ? `<br><span class="feet">${e.foot < 0.5 ? '没跑到位，勉强够到' : '脚步差一点'}：力量 −${Math.round(42 * (1 - e.foot))}%</span>` : ''}<br>时机 ${Math.abs(e.timingMs) < 1 ? '正好' : (e.timingMs < 0 ? '早 ' : '晚 ') + Math.abs(Math.round(e.timingMs)) + ' ms'}` + (e.live && phoneLive() ? `<br>拍面${err > 0 ? '偏后仰' : '偏前倾'} ${Math.abs(err).toFixed(0)}°，辅助修正 ${Math.abs(e.assist).toFixed(0)}°` : ''));
         if (tutor) { /* the lesson panel speaks */ } else if (e.kind === 'serve') pop(e.label || '', `${Math.round(e.speed * 3.6)} km/h　${e.timing === 'early' ? '挥早了' : e.timing === 'late' ? '挥晚了' : '时机好'}`, 800); else if (weak) pop(dr.aim > 0 ? '多往上摩擦' : '拍面后仰，往下切', '', 500); else if (e.crisp) pop('正好！', '发力加成', 450);
         if (host) host.send({ t: 'fb', timing: e.timing, ms: e.timingMs || 0, kind: e.kind, kmh: e.speed * 3.6, top: e.top, side: e.side_ });
-      } else if (e.by === 1 && sim.P[0].human && !(tutor && (tutor.L.blind || tutor.L.type === 'quiz'))) { const i = $('incoming'); i.className = 'on ' + cls(e.top); i.textContent = `来球：${SHOT_CN[e.kind] || ''}　${spinText(e.top)}${Math.abs(e.side_) > 900 ? `　侧旋往${e.side_ > 0 ? '右' : '左'}拐，往${e.side_ > 0 ? '右' : '左'}打` : ''}${sim.plan && sim.plan.side && !sim.plan.out ? (sim.plan.side === 'fh' ? '　→ 正手' : '　→ 反手') : ''}`; if (e.label) $('why').textContent = e.label; }
+      } else if (e.by === 1 && sim.P[0].human && !(tutor && (tutor.L.blind || tutor.L.type === 'quiz'))) { const i = $('incoming'); $('pop').className = ''; i.className = 'on ' + cls(e.top); i.textContent = `来球：${SHOT_CN[e.kind] || ''}　${spinText(e.top)}${Math.abs(e.side_) > 900 ? `　侧旋往${e.side_ > 0 ? '右' : '左'}拐，往${e.side_ > 0 ? '右' : '左'}打` : ''}${sim.plan && sim.plan.side && !sim.plan.out ? (sim.plan.side === 'fh' ? '　→ 正手' : '　→ 反手') : ''}`; if (e.label) $('why').textContent = e.label; }
     } else if (e.type === 'bounce') { if (e.type && e.pos) { if (e.side !== undefined) { if (e.edge) { sfx.edge(); pop('擦边！', '', 800); } else sfx.table(4); view.mark(e.pos, sim.lastShot ? sim.lastShot.top : 0); } else if (!e.dead) sfx.floor(); } }
     else if (e.type === 'streak') { paintScore(); if (e.n % 10 === 0) pop(`连续 ${e.n} 板`, '', 900); }
     else if (e.type === 'net') { sfx.net(); view.netHit(e); }
@@ -107,8 +109,8 @@ function onEvents() {
     else if (e.type === 'idea' && e.by === 1) { $('why').textContent = e.reason; $('ideas').innerHTML = e.thoughts.map((t) => `<li class="${t.picked ? 'on' : ''}">${t.text}<span title="自己估计的上台率 / 给对手的压力">上台 ${Math.round(t.pIn * 100)}%　压力 ${Math.round(t.press * 100)}</span></li>`).join(''); }
     else if (e.type === 'let') pop('擦网重发');
     else if (e.type === 'point' && tutor) $('incoming').className = '';
-    else if (e.type === 'point') { $('incoming').className = ''; let why = ''; if (e.loser === 0 && sim.P[0].human && e.why !== 'serve') { const q = sim.human.shots[sim.human.shots.length - 1], d = e.why === 'winner' ? (lastWhiff ? (lastWhiff.reason === 'reach' ? { id: 'reach', text: '球太偏，没跑到位' } : { id: lastWhiff.reason, text: lastWhiff.reason === 'early' ? '挥早了' : '挥晚了' }) : diagnose(null)) : diagnose(q, e.why); why = d.text; losses[d.id] = (losses[d.id] || 0) + 1; if (q && e.why !== 'winner') q.why = d.id; } lastWhiff = null; if (sim.mode !== 'feed') { const w = e.winner === 0, hum = sim.P[0].human; pop(hum ? (w ? '得分' : '丢分') : `${sim.P[e.winner].style.name}得分`, why ? `${e.why === 'winner' ? '' : WHY[e.why] + '。'}${why}` : `${e.why === 'winner' ? '对方没接到' : (hum ? (w ? '对方' : '你') : '') + WHY[e.why]}　${e.rally} 拍`, why ? 1900 : 1150); if (hum) { w ? sfx.won() : sfx.lost(); if (host) host.send({ t: 'res', won: w }); } } else if (e.loser === 0 && e.why !== 'winner') pop(WHY[e.why], why, 1100); paintScore(); }
-    else if (e.type === 'over') pop(e.winner === 0 ? '你赢了' : '对手赢了', '挥拍或按空格再来一局', 60000);
+    else if (e.type === 'point') { $('incoming').className = ''; let why = ''; if (e.loser === 0 && sim.P[0].human && e.why !== 'serve') { const q = sim.human.shots[sim.human.shots.length - 1], d = e.why === 'winner' ? (lastWhiff ? (lastWhiff.reason === 'reach' ? { id: 'reach', text: '球太偏，没跑到位' } : { id: lastWhiff.reason, text: lastWhiff.reason === 'early' ? '挥早了' : '挥晚了' }) : diagnose(null)) : diagnose(q, e.why); why = d.text; losses[d.id] = (losses[d.id] || 0) + 1; if (q && e.why !== 'winner') q.why = d.id; } lastWhiff = null; if (sim.mode !== 'feed') { const w = e.winner === 0, hum = sim.P[0].human; pop(hum ? (w ? '得分' : '丢分') : `${sim.P[e.winner].style.name}得分`, why ? `${e.why === 'winner' ? '' : WHY[e.why] + '。'}${why}` : `${e.why === 'winner' ? '对方没接到' : (hum ? (w ? '对方' : '你') : '') + WHY[e.why]}　${e.rally} 拍`, why ? 1900 : 1150, hum ? (w ? 'win' : 'lose') : ''); const n = $(w ? 'p0' : 'p1'); n.classList.add('up'); setTimeout(() => n.classList.remove('up'), 1200); if (hum) { w ? sfx.won() : sfx.lost(); if (host) host.send({ t: 'res', won: w }); } } else if (e.loser === 0 && e.why !== 'winner') pop(WHY[e.why], why, 1100); paintScore(); }
+    else if (e.type === 'over') pop(e.winner === 0 ? '你赢了' : '对手赢了', '挥拍或按空格再来一局', 60000, 'big');
     else if (e.type === 'serve-ready') { paintScore(); if (e.by === 0 && sim.P[0].human) pop('你发球', phoneLive() ? '① 往上抬，把球抛起　② 球落到胸口高度，往前挥' : '挥一下抛球，球落下来时再挥一下', 1500); }
   }
 }
@@ -128,7 +130,7 @@ $('copy').onclick = async () => { const t = JSON.stringify({ 输入: inMode, 手
 // ------------------------------------------------------------------ input
 function swing(sw) { unlock(); if (!started) return; if (sim.phase === 'over') { sim.restart(); $('pop').className = ''; paintScore(); return; } sim.swing(sw); }
 attachDesktop($('gl'), { swing: (s) => { if (!phoneLive()) swing(s); }, pre: () => { if (started && !phoneLive()) sim.swingPre(); }, key: (e) => { if (tutor && /^Digit[1-9]$/.test(e.code)) choose(+e.code.slice(5) - 1); if (e.code === 'KeyP' || e.code === 'Escape') pause(); } });
-function pause() { if (!started) return; sim.paused = !sim.paused; if (sim.paused) { pop('暂停', '按 P 继续', 1e8); sfx.hush(); } else $('pop').className = ''; pushState(); }
+function pause() { if (!started) return; sim.paused = !sim.paused; if (sim.paused) { pop('暂停', '按 P 继续', 1e8, 'big'); sfx.hush(); } else $('pop').className = ''; pushState(); }
 const phoneLive = () => !!(view.pose && performance.now() - view.pose.at < 1500);
 function onPhone(m) {
   const R = hand === 'L' ? { L: 'fh', R: 'bh' } : { R: 'fh', L: 'bh' };

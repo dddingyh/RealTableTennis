@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>乒乓实验室</title>
-<link rel="stylesheet" href="css/style.css?v=5f26d8cf">
-<script type="importmap">{"imports":{"./src/audio/sfx.js":"./src/audio/sfx.js?v=5f26d8cf","./src/config.js":"./src/config.js?v=5f26d8cf","./src/controller/app.js":"./src/controller/app.js?v=5f26d8cf","./src/controller/imu_sim.js":"./src/controller/imu_sim.js?v=5f26d8cf","./src/controller/motion.js":"./src/controller/motion.js?v=5f26d8cf","./src/game/ai.js":"./src/game/ai.js?v=5f26d8cf","./src/game/coach.js":"./src/game/coach.js?v=5f26d8cf","./src/game/rng.js":"./src/game/rng.js?v=5f26d8cf","./src/game/sim.js":"./src/game/sim.js?v=5f26d8cf","./src/game/styles.js":"./src/game/styles.js?v=5f26d8cf","./src/input/desktop.js":"./src/input/desktop.js?v=5f26d8cf","./src/main.js":"./src/main.js?v=5f26d8cf","./src/net/client.js":"./src/net/client.js?v=5f26d8cf","./src/net/host.js":"./src/net/host.js?v=5f26d8cf","./src/net/protocol.js":"./src/net/protocol.js?v=5f26d8cf","./src/net/transport.js":"./src/net/transport.js?v=5f26d8cf","./src/physics/ball.js":"./src/physics/ball.js?v=5f26d8cf","./src/physics/racket.js":"./src/physics/racket.js?v=5f26d8cf","./src/physics/solve.js":"./src/physics/solve.js?v=5f26d8cf","./src/physics/vec.js":"./src/physics/vec.js?v=5f26d8cf","./src/ui/fx.js":"./src/ui/fx.js?v=5f26d8cf","./src/view/art/arena.js":"./src/view/art/arena.js?v=5f26d8cf","./src/view/art/clips.js":"./src/view/art/clips.js?v=5f26d8cf","./src/view/art/film.js":"./src/view/art/film.js?v=5f26d8cf","./src/view/art/grips.js":"./src/view/art/grips.js?v=5f26d8cf","./src/view/art/hall.js":"./src/view/art/hall.js?v=5f26d8cf","./src/view/art/human.js":"./src/view/art/human.js?v=5f26d8cf","./src/view/art/index.js":"./src/view/art/index.js?v=5f26d8cf","./src/view/art/kit.js":"./src/view/art/kit.js?v=5f26d8cf","./src/view/art/motion.js":"./src/view/art/motion.js?v=5f26d8cf","./src/view/art/places.js":"./src/view/art/places.js?v=5f26d8cf","./src/view/art/stroke.js":"./src/view/art/stroke.js?v=5f26d8cf","./src/view/camera.js":"./src/view/camera.js?v=5f26d8cf","./src/view/net.js":"./src/view/net.js?v=5f26d8cf","./src/view/scene.js":"./src/view/scene.js?v=5f26d8cf","../vendor/three/extras.js":"../vendor/three/extras.js?v=5f26d8cf","../vendor/three/three.module.min.js":"../vendor/three/three.module.min.js?v=5f26d8cf"}}</script>
+<link rel="stylesheet" href="css/style.css?v=807b7acd">
+<script type="importmap">{"imports":{"./src/audio/sfx.js":"./src/audio/sfx.js?v=807b7acd","./src/config.js":"./src/config.js?v=807b7acd","./src/controller/app.js":"./src/controller/app.js?v=807b7acd","./src/controller/imu_sim.js":"./src/controller/imu_sim.js?v=807b7acd","./src/controller/motion.js":"./src/controller/motion.js?v=807b7acd","./src/game/ai.js":"./src/game/ai.js?v=807b7acd","./src/game/coach.js":"./src/game/coach.js?v=807b7acd","./src/game/player.js":"./src/game/player.js?v=807b7acd","./src/game/rng.js":"./src/game/rng.js?v=807b7acd","./src/game/sim.js":"./src/game/sim.js?v=807b7acd","./src/game/styles.js":"./src/game/styles.js?v=807b7acd","./src/input/desktop.js":"./src/input/desktop.js?v=807b7acd","./src/main.js":"./src/main.js?v=807b7acd","./src/net/client.js":"./src/net/client.js?v=807b7acd","./src/net/host.js":"./src/net/host.js?v=807b7acd","./src/net/protocol.js":"./src/net/protocol.js?v=807b7acd","./src/net/transport.js":"./src/net/transport.js?v=807b7acd","./src/physics/ball.js":"./src/physics/ball.js?v=807b7acd","./src/physics/racket.js":"./src/physics/racket.js?v=807b7acd","./src/physics/solve.js":"./src/physics/solve.js?v=807b7acd","./src/physics/vec.js":"./src/physics/vec.js?v=807b7acd","./src/ui/fx.js":"./src/ui/fx.js?v=807b7acd","./src/view/art/arena.js":"./src/view/art/arena.js?v=807b7acd","./src/view/art/clips.js":"./src/view/art/clips.js?v=807b7acd","./src/view/art/film.js":"./src/view/art/film.js?v=807b7acd","./src/view/art/grips.js":"./src/view/art/grips.js?v=807b7acd","./src/view/art/hall.js":"./src/view/art/hall.js?v=807b7acd","./src/view/art/hands.js":"./src/view/art/hands.js?v=807b7acd","./src/view/art/human.js":"./src/view/art/human.js?v=807b7acd","./src/view/art/index.js":"./src/view/art/index.js?v=807b7acd","./src/view/art/kit.js":"./src/view/art/kit.js?v=807b7acd","./src/view/art/motion.js":"./src/view/art/motion.js?v=807b7acd","./src/view/art/places.js":"./src/view/art/places.js?v=807b7acd","./src/view/art/stroke.js":"./src/view/art/stroke.js?v=807b7acd","./src/view/camera.js":"./src/view/camera.js?v=807b7acd","./src/view/net.js":"./src/view/net.js?v=807b7acd","./src/view/scene.js":"./src/view/scene.js?v=807b7acd","../vendor/three/extras.js":"../vendor/three/extras.js?v=807b7acd","../vendor/three/three.module.min.js":"../vendor/three/three.module.min.js?v=807b7acd"}}</script>
 </head>
 <body>
 <div id="stage">
@@ -29,7 +29,7 @@
     <p id="eye-t"></p>
     <h2>手机屏幕那一面</h2>
     <div class="seg" id="screen"><button data-v="fh">正手面</button><button data-v="bh">反手面</button></div>
-    <p>画面里的手如果像是反着握拍，换到另一个。</p>
+    <p>会在对打中自动认出来；手还是像反着握，就自己换到另一个。</p>
   </section>
   <section>
     <h2>画风</h2>
@@ -48,6 +48,11 @@
     <div class="seg" id="spin"><button data-v="mix">混合</button><button data-v="top">上旋</button><button data-v="back">下旋</button><button data-v="side">侧旋</button><button data-v="flat">不转</button></div>
     <label class="f"><span>球速</span><input type="range" id="fspeed" min="0" max="1" step="0.05"><output id="fspeed-o"></output></label>
     <label class="f" id="spread-f"><span>落点变化</span><input type="range" id="spread" min="0" max="1" step="0.1"><output id="spread-o"></output></label>
+  </section>
+  <section id="myself">
+    <h2>我的能力</h2>
+    <label class="f"><span>脚步速度</span><input type="range" id="feet"><output id="feet-o"></output></label>
+    <p id="feet-t"></p>
   </section>
   <section>
     <h2>手感</h2>
@@ -77,6 +82,6 @@
   <div id="i-qrbox"><canvas id="i-qr"></canvas><div><p id="i-st">正在准备二维码…</p><p id="i-code"></p></div></div>
   <div class="go"><button id="i-mouse" class="btn ghost">不用手机，先用鼠标打</button><button id="i-demo" class="btn ghost">看 AI 对打</button></div>
 </div></div>
-<script type="module" src="src/main.js?v=5f26d8cf"></script>
+<script type="module" src="src/main.js?v=807b7acd"></script>
 </body>
 </html>

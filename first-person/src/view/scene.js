@@ -21,7 +21,7 @@ export class View {
     this.onLoad = onLoad;
     const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: true }); r.setPixelRatio(Math.min(2, devicePixelRatio)); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
     this.cam = new THREE.PerspectiveCamera(40, 1, 0.05, 40); this.camPos = [0, 1.98, 4.25]; this.show = { cue: true, trail: true, sway: 1, side: true }; this.pose = null; this.opponent = opponent; this.color = 0xd9483b;
-    this.rs = [0, 1].map(() => ({ p: null, v: [0, 0, 0], q: new THREE.Quaternion() })); this.rig = new CameraRig(); this.eyes = new EyeRig(); this.fp = false; this.Ray = THREE.Raycaster; this.head = null; this.grip = 'shake'; this.sparks = []; this.marks = [];
+    this.rs = [0, 1].map(() => ({ p: null, v: [0, 0, 0], q: new THREE.Quaternion() })); this.rig = new CameraRig(); this.eyes = new EyeRig(); this.fp = false; this.Ray = THREE.Raycaster; this.head = null; this.grip = 'shake'; this.flip = false; this.autoFlip = true; this.sparks = []; this.marks = [];
     this.build('lab'); this.setArt(art);
   }
   /** Switch the look at any time during play. Finished looks load first; play goes on in the old picture meanwhile. */
@@ -168,7 +168,7 @@ export class View {
       const q = live ? new THREE.Quaternion(...this.pose.q).multiply(this.flip ? HALF : NONE) : this.basis(g.n, g.side, sim.right(i)); s.q.slerp(q, live ? 1 - Math.exp(-dt * 60) : 1 - Math.exp(-dt * (g.fast >= 1 ? 80 : 16)));
       R.visible = true; R.quaternion.copy(s.q); this.pivot(s, R, g, !!live, dt);
     }
-    const inside = this.inside = !!(this.fp && this.art && this.art.me && sim.P[0].human && !sim.demo); this.head = this.art && this.art.own ? this.art.own(sim, new THREE.Vector3(0, 0.155, 0).applyQuaternion(this.rs[0].q).add(this.rackets[0].position).toArray(), this.rs[0].q, dt, inside, this.nearBall(sim), this.grip) : null;
+    const live0 = this.pose && performance.now() - this.pose.at < 500, inside = this.inside = !!(this.fp && this.art && this.art.me && sim.P[0].human && !sim.demo); const own = this.art && this.art.own ? this.art.own(sim, new THREE.Vector3(0, 0.155, 0).applyQuaternion(this.rs[0].q).add(this.rackets[0].position).toArray(), this.rs[0].q, dt, inside, this.nearBall(sim), this.grip, !!(live0 && this.autoFlip && sim.phase === 'rally')) : null; this.head = own && own.head; if (own && own.swap) { this.flip = !this.flip; if (this.onFlip) this.onFlip(this.flip); }
     if (this.art) { for (const R of this.rackets) R.updateMatrixWorld(true); this.art.update(sim, dt, this.cam); } else this.dummy(sim);
     const b = sim.ball, T = this.trail; this.ball.visible = !!b;
     if (b) { this.ball.position.set(...b.p); const w = Math.hypot(...b.w), a = Math.min(w * dt * sim.K.timeScale * 0.12, 0.6); if (w > 1) this.ball.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(V3(b.w).normalize(), a)); }

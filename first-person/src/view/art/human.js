@@ -105,8 +105,6 @@ export class Human {
     this.first = false;
   }
   clav(s, to) { const B = this.B, m = this.m, chest = this.D.get(B.chest), reach = to.clone().sub(this.at(B['ua' + s])), far = cl(reach.length() / (m.ua + m.fa) - 0.7, 0, 0.35), rd = this.dir(B['clav' + s], B['ua' + s]).applyQuaternion(chest); this.put(B['clav' + s], Q().slerp(fromTo(rd, reach.normalize()), 0.08 + far * 0.45).multiply(chest)); }
-  /** First person only: eyes stand a little behind the head so that the arm is in sight, therefore the arm is made k times longer (hands keep their size). */
-  longArms(k) { for (const s of ['L', 'R']) { this.B['ua' + s].scale.multiplyScalar(k); this.B['hand' + s].scale.multiplyScalar(1 / k); } this.m.ua *= k; this.m.fa *= k; }
   /** The racket in this figure's hand. q, p: racket seen from the hand bone, c: middle of the blade, inv: racket -> hand. */
   grip(s) {
     const n = this.gripName || 'shake', key = n + s, C = this.grips ||= {}; if (C[key]) return C[key]; const g = gripOf(n, s, this.pro), h = this.H[s], m = s === 'L' ? -1 : 1, v = (a) => V(m * a[0], a[1], a[2]); let q = Q().set(...g.q), p = V(...g.p), F = g.fingers;
@@ -123,35 +121,8 @@ export class Human {
     let rot = 0; if (this.fwd) { const U = el.clone().sub(sh).normalize(), sw2 = Q().setFromUnitVectors(V(0, -1, 0), U), pf = A.clone().addScaledVector(U, -A.dot(U)), out = this.fwd.clone().cross(UP).multiplyScalar(-sg).applyQuaternion(sw2); if (pf.lengthSq() > 0.06) rot = -Math.atan2(pf.dot(out), pf.dot(this.fwd.clone().applyQuaternion(sw2))); }
     return { D, wrist, el, rq, bend, tw, off, u: el.clone().sub(sh).normalize(), cost: (dev / 0.5) ** 2 * 0.5 + (flex / 0.9) ** 2 * 0.5 + (tw / 1.3) ** 2 * 0.45 + over(bend, 0.75) * 7 + over(tw, 1.35) * 5 + off * 12 + Math.max(0, rot - 1.55, -1.05 - rot) * 7 + Math.max(0, el.y - sh.y + 0.02) * 5 + Math.abs(sw) * (this.fid || 0.25) };
   }
-  /**
-   * The own arm in first person. The phone gives the turn of the hand and nothing may change that; forearm (F) and upper arm (U) are looked for together, among the positions a human arm has:
-   * wrist bend, palm against the crook of the elbow, turn of the upper arm in the shoulder, elbow angle. The shoulder itself is out of sight and may move a little, so no joint is ever pulled apart.
-   */
-  ownArm(s, C, rq, dt) {
-    const m = this.m, g = this.grip(s), h = this.H[s], sd = s === 'R' ? 1 : -1, D = rq.clone().multiply(g.inv), wrist = C.clone().sub(g.c.clone().applyQuaternion(D)), f = h.f.clone().applyQuaternion(D), z = h.p.clone().applyQuaternion(D), sh = this.at(this.B['ua' + s]), W = this.own ||= {}, fw = this.fwd.clone(), rt = fw.clone().cross(UP).normalize().multiplyScalar(sd), sq = (x) => x * x, over = (x, a, b) => Math.max(0, a - x, x - b);
-    if (!W.dirs) { W.dirs = []; for (let i = 1; i <= 6; i++) for (let j = 0; j < 14; j++) { const t = i * 0.25, a = j * Math.PI / 7; W.dirs.push([Math.sin(t) * Math.cos(a), -Math.cos(t), Math.sin(t) * Math.sin(a), t]); } W.cone = [[0, 0]]; for (const b of [0.33, 0.66]) for (let j = 0; j < 8; j++) W.cone.push([b, j * Math.PI / 4]); }
-    const e1 = Math.abs(f.y) < 0.9 ? UP.clone().cross(f).normalize() : V(1, 0, 0).cross(f).normalize(), e2 = f.clone().cross(e1), F = V(), U = V(), hin = V(), med = V(), pal = V(), sw = Q(), DN = V(0, -1, 0), ref = V(), out = V(), p = V(); let bc = 1e9, bF = null, bU = null, wrong = 0;
-    const cost = (b) => {
-      const cs = cl(U.dot(F), -1, 1), flex = 180 - Math.acos(cs) * 57.3, el = wrist.clone().addScaledVector(F, -m.fa), S0 = el.addScaledVector(U, -m.ua); hin.copy(U).cross(F).multiplyScalar(-sd); if (hin.lengthSq() < 0.01) return 1e8; med.copy(hin).normalize(); pal.copy(z).addScaledVector(F, -z.dot(F)); if (pal.lengthSq() < 1e-4) return 1e8; pal.normalize(); const tw = Math.atan2(ref.copy(med).cross(pal).dot(F), med.dot(pal)) * 57.3 * sd;
-      sw.setFromUnitVectors(DN, U); ref.copy(fw).applyQuaternion(sw); out.copy(rt).applyQuaternion(sw); p.copy(F).addScaledVector(U, -F.dot(U)); const rot = -Math.atan2(p.dot(out), p.dot(ref)) * 57.3;
-      wrong = over(tw, -88, 88) + over(rot, -65, 98) + over(flex, 45, 170);
-      return S0.distanceToSquared(sh) * 60 + sq(b / 0.6) * 0.35 + sq(tw / 80) * 0.6 + over(tw, -76, 76) * 0.25 + sq((rot - 15) / 60) * 0.35 + over(rot, -50, 85) * 0.25 + sq((flex - 108) / 55) * 0.3 + over(flex, 62, 160) * 0.25 + Math.max(0, U.y + 0.25) * 3 + (W.U ? U.distanceTo(W.U) * 1.1 + F.distanceTo(W.F) * 1.1 : 0);
-    };
-    const tryF = (b, a) => F.copy(f).multiplyScalar(Math.cos(b)).addScaledVector(e1, Math.sin(b) * Math.cos(a)).addScaledVector(e2, Math.sin(b) * Math.sin(a)); const keep = (b) => { const c = cost(b); if (c < bc) { bc = c; bF = F.clone(); bU = U.clone(); } };
-    for (const [b, a] of W.cone) { tryF(b, a); for (const [x, y, n] of W.dirs) { U.set(0, y, 0).addScaledVector(rt, x).addScaledVector(fw, n); keep(b); } }
-    // a finer look around the best one, then a smooth way there
-    for (const step of [0.14, 0.07]) { const F0 = bF, U0 = bU; for (let i = 0; i < 26; i++) { F.copy(F0).add(V(Math.sin(i * 7.1), Math.sin(i * 3.7 + 1), Math.sin(i * 5.3 + 2)).multiplyScalar(i % 3 ? step : 0)).normalize(); const b = F.angleTo(f); if (b > 0.72) continue; U.copy(U0).add(V(Math.sin(i * 4.3 + 3), Math.sin(i * 6.1 + 4), Math.sin(i * 2.9 + 5)).multiplyScalar(i % 4 ? step : 0)).normalize(); keep(b); } }
-    const cone = (v) => { const b = v.angleTo(f); if (b > 0.76) v.applyAxisAngle(v.clone().cross(f).normalize(), b - 0.76); return v.angleTo(f); };
-    if (!W.U) { W.F = bF; W.U = bU; W.stuck = 0; } else {
-      // small steps from where the arm is, each of them a position that exists; only when that leads nowhere for a moment it goes straight to the best one
-      const R0 = Math.min(0.30, dt * 13), F0 = W.F.clone(), U0 = W.U.clone(); cone(F0); let lc = 1e9, lF = F0, lU = U0; for (let i = 0; i < 60; i++) { const q = R0 * (0.3 + 0.7 * ((i * 0.618) % 1)); if (i === 0) { F.copy(F0); U.copy(U0); } else if (i < 12) { F.copy(F0).lerp(bF, i % 3 ? Math.min(1, q / Math.max(0.01, F0.distanceTo(bF))) : 0); U.copy(U0).lerp(bU, i % 3 !== 1 ? Math.min(1, q / Math.max(0.01, U0.distanceTo(bU))) : 0); } else { F.copy(F0).add(V(Math.sin(i * 7.1), Math.sin(i * 3.7 + 1), Math.sin(i * 5.3 + 2)).multiplyScalar(i % 3 ? q : 0)); U.copy(U0).add(V(Math.sin(i * 4.3 + 3), Math.sin(i * 6.1 + 4), Math.sin(i * 2.9 + 5)).multiplyScalar(i % 4 ? q : 0)); } F.normalize(); U.normalize(); const c = cost(cone(F)) + (U.distanceTo(bU) + F.distanceTo(bF)) * 0.5; if (c < lc) { lc = c; lF = F.clone(); lU = U.clone(); } }
-      F.copy(lF); U.copy(lU); wrong = 0; cost(F.angleTo(f)); W.stuck = wrong > 0 || lc > bc + 2.5 ? W.stuck + dt : 0; if (W.stuck > 0.12) { lF = bF; lU = bU; W.stuck = 0; } W.F = lF; W.U = lU;
-    }
-    const el = wrist.clone().addScaledVector(W.F, -m.fa); const S1 = el.clone().addScaledVector(W.U, -m.ua); return { D, q: D, rq, wrist, el, sh: S1, err: S1.clone().sub(sh), own: true, rp: wrist.clone().add(g.p.clone().applyQuaternion(D)), pole: V(0, -1, 0) };
-  }
   /** Finds the arm for a racket that looks along Z (its forehand side) with the blade at C. head: the way the blade points is given too (own racket: the phone says it), else it is chosen so that wrist and forearm are at ease. */
   hold(s, C, Z, pole, dt, rq = null) {
-    if (rq) { const b = this.B['ua' + s]; (this.at0 ||= {})[s] ||= b.position.clone(); b.position.copy(this.at0[s]); this.clav(s, C); return this.ownArm(s, C, rq, dt); }          // the real shoulder, not where the last picture had moved it
     const chest = this.at(this.B.chest), sh = this.at(this.B['ua' + s]); this.clav(s, C); const W = this.warm ||= { sw: 0, roll: null, n: 0 }, inn = (h) => Math.max(0, 0.17 - Math.hypot(h.el.x - chest.x, h.el.z - chest.z)) * 6 + (W.u ? h.u.distanceTo(W.u) * 0.9 : 0);
     const best = (q, near) => { let b = null, bc = 1e9; for (let i = near ? -1 : -6; i <= (near ? 1 : 6); i++) { const sw = near ? cl(W.sw + i * 0.12, -1.3, 1.3) : i * 0.2, h = this.reach(s, C, q, pole, sw), c = h.cost + inn(h); if (c < bc) { bc = c; b = h; b.sw = sw; b.c = c; } } return b; };
     if (!rq) {
@@ -172,10 +143,10 @@ export class Human {
     const rp = h.wrist.clone().add(this.grip(s).p.clone().applyQuaternion(h.D)); return { ...h, q: h.D, rq: h.D.clone().multiply(this.grip(s).q), rp, pole };
   }
   arm(s, G) {
-    const B = this.B, m = this.m; if (G.own) { B['ua' + s].position.copy(B['ua' + s].parent.worldToLocal(G.sh.clone())); B['ua' + s].updateMatrixWorld(true); } if (!G.el) this.clav(s, G.wrist); const sh = this.at(B['ua' + s]), e = G.el || this.joint(sh, G.wrist, m.ua, m.fa, G.pole), u = e.clone().sub(sh).normalize(), w = G.wrist.clone().sub(e).normalize(), r0 = this.dir(B['ua' + s], B['fa' + s]), pc = this.D.get(B['clav' + s]);
+    const B = this.B, m = this.m; if (!G.el) this.clav(s, G.wrist); const sh = this.at(B['ua' + s]), e = G.el || this.joint(sh, G.wrist, m.ua, m.fa, G.pole), u = e.clone().sub(sh).normalize(), w = G.wrist.clone().sub(e).normalize(), r0 = this.dir(B['ua' + s], B['fa' + s]), pc = this.D.get(B['clav' + s]);
     const bend = w.clone().addScaledVector(u, -w.dot(u)); if (bend.lengthSq() < 1e-3) bend.copy(G.pole).negate(); const low = fromTo(r0.clone().applyQuaternion(pc), u).multiply(pc), full = frame(r0, V(0, 0, 1), u, bend.normalize()), dq = full.multiply(low.clone().invert()), was = (this.roll ||= {})[s] || 0;
-    let a = 2 * Math.atan2(u.dot(V(dq.x, dq.y, dq.z)), dq.w); a += Math.round((was - a) / (2 * Math.PI)) * 2 * Math.PI; if (Math.abs(a) > 4) a -= Math.sign(a) * 2 * Math.PI; this.roll[s] = a; const d1 = Q().setFromAxisAngle(u, G.own ? a : cl(a * 0.5, -1.2, 1.2)).multiply(low); this.put(B['ua' + s], d1);          // share the roll between shoulder and elbow: no wrung sleeves
-    const d2 = fromTo(this.dir(B['fa' + s], B['hand' + s]).applyQuaternion(d1), w).multiply(d1), rel = d2.clone().invert().multiply(G.q), ax = this.dir(B['fa' + s], B['hand' + s]), pr = ax.dot(V(rel.x, rel.y, rel.z)), tw = Q().set(ax.x * pr, ax.y * pr, ax.z * pr, rel.w).normalize(); if (tw.w < 0) tw.set(-tw.x, -tw.y, -tw.z, -tw.w); this.put(B['fa' + s], d2.clone().multiply(Q().slerp(tw, G.own ? 0.80 : 0.62))); this.put(B['hand' + s], G.q);
+    let a = 2 * Math.atan2(u.dot(V(dq.x, dq.y, dq.z)), dq.w); a += Math.round((was - a) / (2 * Math.PI)) * 2 * Math.PI; if (Math.abs(a) > 4) a -= Math.sign(a) * 2 * Math.PI; this.roll[s] = a; const d1 = Q().setFromAxisAngle(u, cl(a * 0.78, -1.9, 1.9)).multiply(low); this.put(B['ua' + s], d1);          // nearly all of the roll is done at the shoulder, so that the crook of the elbow lies where the forearm bends to; a rest is left to the elbow: no wrung sleeves
+    const d2 = fromTo(this.dir(B['fa' + s], B['hand' + s]).applyQuaternion(d1), w).multiply(d1), rel = d2.clone().invert().multiply(G.q), ax = this.dir(B['fa' + s], B['hand' + s]), pr = ax.dot(V(rel.x, rel.y, rel.z)), tw = Q().set(ax.x * pr, ax.y * pr, ax.z * pr, rel.w).normalize(); if (tw.w < 0) tw.set(-tw.x, -tw.y, -tw.z, -tw.w); this.put(B['fa' + s], d2.clone().multiply(Q().slerp(tw, 0.62))); this.put(B['hand' + s], G.q);
   }
 }
 /** Remove body skin that is completely covered by clothing, so that it can never poke through: keeps what hangs on the given bones. */

@@ -6,7 +6,7 @@ const len = (V) => Math.hypot(...V);
 /** Why was this stroke (an entry of sim.human.shots) lost? why: 'out' | 'net' | 'own'. -> {id, text}: the main reason first, in words a player can act on. */
 export function diagnose(q, why = '') {
   if (!q) return { id: 'none', text: '没有挥到' };
-  if (q.stretch > 0.4) return { id: 'reach', text: '球太偏，没跑到位' };
+  if (q.foot !== undefined ? q.foot < 0.6 : q.stretch > 0.4) return { id: 'reach', text: '球太偏，没跑到位' };
   if (Math.abs(q.sideIn || 0) > 700 && Math.abs(q.landX) > TABLE.halfWidth - 0.02 && q.landX * q.sideIn < 0) return { id: 'sidein', text: `侧旋碰拍往${q.sideIn > 0 ? '左' : '右'}弹：来球往${q.sideIn > 0 ? '右' : '左'}拐，就往${q.sideIn > 0 ? '右' : '左'}打` };
   if (q.inTop > 1200 && q.top < -400) return { id: 'cut', text: '往下切了上旋球，要往前上方挥' };
   const e = q.errP;
