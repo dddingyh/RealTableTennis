@@ -35,7 +35,7 @@ export class EyeRig {
   update(sim, dt, k, head) {
     const F = (s, g, T, z) => this.rig.follow(s, g, T, dt, z), me = sim.P[0], b = sim.ball && sim.ball.p, ts = sim.K.timeScale || 1, r = sim.right(0); this.t += dt; dt = Math.min(dt, 0.1);
     const v = Math.hypot(me.vx, me.vz) * ts; this.sk += (clamp((v - 0.3) / 1.6, 0, 1) - this.sk) * (1 - Math.exp(-dt * 8)); this.step += dt * (6.5 + 5 * this.sk);
-    const h = head || [me.x, 1.46, me.z + 0.2], q = [h[0], h[1] + 0.10 + k * (0.016 * this.sk * Math.abs(Math.sin(this.step)) + 0.003 * Math.sin(this.t * 1.7)), h[2] + 0.02], e = 1 - Math.exp(-dt * 16); this.p = this.p ? this.p.map((x, i) => x + (q[i] - x) * e) : q; const p = this.p;
+    const h = head || [me.x, 1.46, me.z + 0.2], q = [h[0], h[1] + 0.06 + k * (0.016 * this.sk * Math.abs(Math.sin(this.step)) + 0.003 * Math.sin(this.t * 1.7)), h[2] + 0.02], e = 1 - Math.exp(-dt * (head ? 40 : 16)); this.p = this.p ? this.p.map((x, i) => x + (q[i] - x) * e) : q; const p = this.p;
     // where to look: at the ball, held back a little by the table; between the points at the opponent
     const to = (a) => [Math.atan2(a[0] - p[0], p[2] - a[2]) / D, Math.atan2(a[1] - p[1], Math.max(0.35, Math.hypot(a[0] - p[0], a[2] - p[2]))) / D], opp = sim.P[1], rest = to([opp.x * 0.7, 1.0, opp.z]); let g = rest, T = 0.16;
     if (b && (sim.phase === 'rally' || sim.phase === 'point')) { const near = clamp((b[2] - 0.7) / 0.8, 0, 1), a = to([b[0], b[1], Math.min(b[2], p[2] - 0.55)]), w = 0.74 - 0.10 * near, c = to([0, 0.80, -0.5]); g = [c[0] + (a[0] - c[0]) * w, c[1] + (a[1] - c[1]) * w - 8.5]; T = 0.085; }
