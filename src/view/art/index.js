@@ -7,7 +7,7 @@ import { hall } from './hall.js';
 import { Film } from './film.js';
 import { strokeGoal } from './stroke.js';
 import { Motion } from './motion.js';
-import { Hands } from './hands.js';
+import { OwnArms } from './own.js';
 
 export const ARTS = {
   real: { name: '真实', opp: 'pro', place: arena, env: 'dark', ball: 0.30, spin: { top: 0xff8a3c, back: 0x49b6ff, flat: 0xf4f1e6 },
@@ -35,9 +35,9 @@ async function human(name, key, base, prog) {
   return h;
 }
 export async function createArt(name, renderer, styleKey, prog) {
-  const A = ARTS[name], base = new URL('../../../assets/', import.meta.url).href, kind = A.kind || name, [opp0, me] = await Promise.all([human(A.opp || kind, styleKey, base, prog), A.body ? human(kind, A.body, base, prog) : null]);
+  const A = ARTS[name], base = new URL('../../../assets/', import.meta.url).href, kind = A.kind || name, [opp0, me] = await Promise.all([human(A.opp || kind, styleKey, base, prog), A.body ? human('pro', A.body, base, prog) : null]);
   const scene = new THREE.Scene(), env = environment(A.env, renderer); scene.environment = env.texture; const place = await A.place(scene, base); if (!place.table) scene.add(makeTable(A.table)); const under = contact(2.6, 3.9, kind === 'real' ? 0 : 0.38), foot = contact(1.15, 0.8, kind === 'real' ? 0.6 : 0.42); scene.add(under, foot);
-  const ball = makeBall(A.ball), rackets = place.racket ? [place.racket(), place.racket()] : [makeRacket(), makeRacket()], film = new Film(renderer, A.film); let opp = opp0, key = styleKey, dead = false; scene.add(opp.root); const hands = me ? new Hands(me) : null; if (me) { me.root.visible = false; scene.add(me.root); }
+  const ball = makeBall(A.ball), rackets = place.racket ? [place.racket(), place.racket()] : [makeRacket(), makeRacket()], film = new Film(renderer, A.film); let opp = opp0, key = styleKey, dead = false; scene.add(opp.root); const arms = me ? new OwnArms(me) : null; if (me) { me.root.visible = false; scene.add(me.root); }
   return {
     A, scene, ball, rackets, film, spin: A.spin, cheer: place.cheer,
     async setOpponent(k) { if (k === key) return; key = k; const h = await human(A.opp || kind, k, base, prog); if (dead || key !== k) return; scene.remove(opp.root); for (const o of opp.meshes) { o.geometry.dispose(); for (const m of [].concat(o.material)) { for (const t of [...Object.values(m), ...Object.values(m.uniforms || {}).map((u) => u && u.value)]) if (t && t.isTexture) t.dispose(); m.dispose(); } } opp = h; scene.add(opp.root); },
@@ -47,9 +47,9 @@ export async function createArt(name, renderer, styleKey, prog) {
       place.update(sim, dt);
     },
     get figure() { return opp; }, me,
-    hands,
-    /** The player's own hand on the racket (first person). -> { head, swap } or null */
-    own(sim, blade, q, dt, show, near, grip, learn) { if (!hands) return null; me.root.visible = show; if (!show) { hands.ready = false; return null; } return hands.update(sim, blade, q, dt, near, grip, rackets[0], learn); },
+    arms,
+    /** The player's own arms with the racket (first person). -> { head } or null */
+    own(sim, blade, q, dt, show, near, grip) { if (!arms) return null; me.root.visible = show; if (!show) { arms.ready = false; return null; } return arms.update(sim, blade, q, dt, near, grip, rackets[0]); },
     dispose() { dead = true; env.dispose(); film.dispose(); if (place.mirror) place.mirror.dispose(); },
   };
 }

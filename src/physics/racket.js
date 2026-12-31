@@ -7,6 +7,9 @@ import { dot, sub, mul, add, cross, len, unit, rotAxis, clamp } from './vec.js';
 
 export const RUBBER = Object.freeze({
   inverted: { name: '反胶', mu: 1.1, et: 0.45, e: 0.86, e1: 0.007 },
+  // the usual pair of a match racket: tacky rubber on hard sponge for the forehand (more spin, keeps its pace when hit hard, little help on a passive stroke), springy rubber on softer sponge for the backhand (more pace from a short swing). The figures are chosen for the game, not measured.
+  tacky: { name: '粘性反胶', mu: 1.3, et: 0.52, e: 0.87, e1: 0.004 },
+  tensor: { name: '涩性反胶', mu: 1.0, et: 0.40, e: 0.90, e1: 0.007 },
   short: { name: '正胶（短颗粒）', mu: 0.55, et: 0.10, e: 0.88, e1: 0.007 },
   long: { name: '长胶', mu: 0.16, et: 0.0, e: 0.78, e1: 0.008 },
 });

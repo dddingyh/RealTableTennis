@@ -12,7 +12,7 @@ import { createRemoteHost, drawQR } from './net/host.js';
 
 const $ = (id) => document.getElementById(id), qs = new URLSearchParams(location.search), KEY = 'realtabletennis.fp.v1';
 const PRESET = { easy: [0.97, 0.7, 0.95, 0.85], std: [0.94, 0.8, 0.8, 0.87], adv: [0.86, 0.9, 0.4, 0.95], raw: [0, 1, 0, 1] };          // face help, time, sidespin help, speed of the opponent's balls
-let cfg = { mode: 'match', style: 'speed', level: 1, assist: 0.94, ts: 0.8, ballx: 0.87, spin: 'mix', fspeed: 0.4, drill: 'fhDrive', spread: 0.3, sway: 1, spinx: 1, curve: 1.5, shelp: 0.8, stip: true, lesson: 'see', learned: {}, cue: true, me: {}, art: 'semi', eye: 'in', screen: 'fh', bias: DEFAULTS.BIAS0 }; try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { /* */ }
+let cfg = { mode: 'match', style: 'speed', level: 1, assist: 0.94, ts: 0.8, ballx: 0.87, spin: 'mix', fspeed: 0.4, drill: 'fhDrive', spread: 0.3, sway: 1, spinx: 1, curve: 1.5, shelp: 0.8, stip: true, lesson: 'see', learned: {}, cue: true, me: {}, art: 'semi', eye: 'in', bias: DEFAULTS.BIAS0 }; try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { /* */ }
 if (cfg.v === 2) { cfg.v = 3; if (cfg.art === 'final') cfg.art = 'semi'; }          // the new hall is what people should see first
 if (!(cfg.v >= 2)) Object.assign(cfg, { v: 3, assist: 0.94, ts: 0.8, ballx: 0.87, shelp: 0.8, curve: 1.5 });          // settings from the slow-motion versions do not fit any more
 if (!STYLES[cfg.style]) cfg.style = 'looper';
@@ -59,7 +59,7 @@ function faceGauge() {
 }
 function modeUi() { const te = cfg.mode === 'teach'; $('teachbox').hidden = !te; $('feedbox').hidden = cfg.mode !== 'feed'; $('opp').hidden = cfg.mode === 'feed' || te; $('brain').hidden = cfg.mode === 'feed' || te; $('data').hidden = cfg.mode === 'demo'; }
 $('styles').innerHTML = Object.entries(STYLES).map(([k, s]) => `<button data-v="${k}"><b>${s.name}</b><small>${s.tag}</small></button>`).join('');
-const eyeUi = () => { view.fp = cfg.eye === 'in'; $('eye-t').textContent = view.fp && !['semi', 'final'].includes(cfg.art) ? '第一人称目前只在“半决赛”和“小组赛”里有。' : ''; }; seg('eye', 'eye', eyeUi); eyeUi(); const scrUi = () => { view.flip = cfg.screen === 'bh'; if (view.art && view.art.hands) view.art.hands.reset(); }; const paintScreen = seg('screen', 'screen', () => { view.autoFlip = false; scrUi(); }); scrUi(); view.onFlip = (f) => { cfg.screen = f ? 'bh' : 'fh'; save(); paintScreen(); };          // found out while playing; a choice by hand always wins
+const eyeUi = () => { view.fp = cfg.eye === 'in'; $('eye-t').textContent = view.fp && !['semi', 'final'].includes(cfg.art) ? '第一人称目前只在“半决赛”和“小组赛”里有。' : ''; }; seg('eye', 'eye', eyeUi); eyeUi();
 seg('art', 'art', () => { artUi(); view.setArt(cfg.art); });
 const paintStyles = seg('styles', 'style', () => newSim());
 function slider(id, k, fmt, fn) { const i = $(id), o = $(id + '-o'); const p = () => { i.value = cfg[k]; o.textContent = fmt(cfg[k]); }; i.oninput = () => { cfg[k] = +i.value; o.textContent = fmt(cfg[k]); save(); fn(); }; p(); return p; }
@@ -82,12 +82,14 @@ $('toggle').onclick = () => { document.body.classList.toggle('noside'); view.res
 // ------------------------------------------------------------------ HUD
 const board = () => (sim.mode === 'feed' ? [sim.streak, sim.best] : sim.score);
 function paintScore() { const [a, b] = board(), fd = sim.mode === 'feed'; $('p0').textContent = a; $('p1').textContent = b; $('srv').className = fd ? '' : 's' + sim.server; $('n0').textContent = fd ? '连续上台' : sim.P[0].human ? '你' : sim.P[0].style.name; $('n1').textContent = fd ? '最好' : `${sim.P[1].style.name}·${sim.P[1].level.name}`; }
+const logPose = [];
 function pop(a, b = '', ms = 1000, cls = '') { const p = $('pop'); p.children[0].textContent = a; p.children[1].textContent = b; p.className = 'on ' + cls; $('incoming').className = ''; clearTimeout(pop.t); pop.t = setTimeout(() => { p.className = ''; }, ms); }
 const sideText = (s) => (Math.abs(s || 0) < 700 ? '' : `侧旋 ${Math.round(Math.abs(s) / 100) * 100}，往${s > 0 ? '右' : '左'}拐`);
 const spinText = (t) => (Math.abs(t) < 400 ? '不转' : `${t > 0 ? '上旋' : '下旋'} ${Math.round(Math.abs(t) / 100) * 100} 转/分`), cls = (t) => (t > 700 ? 'top' : t < -500 ? 'back' : '');
 const WHY = { net: '下网', out: '出界', own: '没过网', serve: '发球失误', winner: '得分' }, MISS = { early: ['挥早了', '等圈合拢再挥'], late: ['挥晚了', '再早一点'], reach: ['没够着', ''] };
 function onEvents() {
   for (const e of sim.drainEvents()) {
+    if ((e.type === 'hit' || e.type === 'whiff') && e.by === 0 && phoneLive()) { const I = view.inside && view.art.arms.info; logPose.push({ q: view.pose.q.map((x) => +x.toFixed(3)), side: e.side || null, kind: e.kind || 'miss', ...(I && I.F ? { bend: Math.round(I.bend), twist: Math.round(I.twist), elbow: Math.round(I.elbow) } : {}) }); if (logPose.length > 80) logPose.shift(); }          // what the phone and the own arm did, for the copied data
     view.event(e, sim); if (['semi', 'final'].includes(cfg.art) && started) { if (e.type === 'hit') sfx.hall(Math.min(1, sim.rally / 9)); else if (e.type === 'point') sfx.cheer(Math.min(1, 0.25 + e.rally * 0.09)); else if (e.type === 'streak' && e.n % 5 === 0) sfx.cheer(0.3); } if (tutor) { tutor.event(e); view.show.side = tutor.L.type === 'side' && tutor.good < 3; if (e.type !== 'bounce') teachUi(); }
     if (e.type === 'hit') {
       sfx.racket(e.speed); { const k = Math.max(0, Math.min(1, (e.speed - 8) / 8)), q = view.project(e.pos); view.impact(e.pos, k); fx.hit(q[0], q[1], k); } if (Math.abs(e.top) > 2800) sfx.brush(); const me = e.by === 0 && sim.P[0].human;
@@ -125,7 +127,7 @@ function paintStats() {
   { const L = Object.entries(losses).sort((a, b) => b[1] - a[1]).slice(0, 4); $('losses').textContent = L.length ? '丢球原因：' + L.map(([k, v]) => `${REASON[k] || k} ${v}`).join('，') : ''; }
   $('stats').innerHTML = rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
 }
-$('copy').onclick = async () => { const t = JSON.stringify({ 输入: inMode, 手机传感器: diag, 发球记录: [...logServes, ...(sim.human.serves || [])].slice(-40), 丢球原因: Object.fromEntries(Object.entries(losses).map(([k, v]) => [REASON[k] || k, v])), 教学记录: [...teachLog, ...(tutor ? tutor.log : [])].slice(-150), 引拍次数: sim.human.takebacks || 0, 学到的挥拍方向: sim.human.sweep, 挥空明细: (sim.human.misses || []).slice(-60), 设置: cfg, 汇总: summary(), 每一拍: allShots().slice(-200).map((s) => ({ ...s, V: s.V.map((v) => +v.toFixed(2)) })) }, (k, v) => (typeof v === 'number' ? +v.toFixed(3) : v)); let ok = false; try { await navigator.clipboard.writeText(t); ok = true; } catch (e) { /* */ } $('copy').textContent = ok ? '已复制' : '复制失败'; setTimeout(() => { $('copy').textContent = '复制数据'; }, 1500); };
+$('copy').onclick = async () => { const t = JSON.stringify({ 输入: inMode, 手机传感器: diag, 发球记录: [...logServes, ...(sim.human.serves || [])].slice(-40), 丢球原因: Object.fromEntries(Object.entries(losses).map(([k, v]) => [REASON[k] || k, v])), 教学记录: [...teachLog, ...(tutor ? tutor.log : [])].slice(-150), 引拍次数: sim.human.takebacks || 0, 学到的挥拍方向: sim.human.sweep, 屏幕是正手面的可信度: sim.human.faceOk ?? null, 手的姿势: logPose.slice(-60), 挥空明细: (sim.human.misses || []).slice(-60), 设置: cfg, 汇总: summary(), 每一拍: allShots().slice(-200).map((s) => ({ ...s, V: s.V.map((v) => +v.toFixed(2)) })) }, (k, v) => (typeof v === 'number' ? +v.toFixed(3) : v)); let ok = false; try { await navigator.clipboard.writeText(t); ok = true; } catch (e) { /* */ } $('copy').textContent = ok ? '已复制' : '复制失败'; setTimeout(() => { $('copy').textContent = '复制数据'; }, 1500); };
 
 // ------------------------------------------------------------------ input
 function swing(sw) { unlock(); if (!started) return; if (sim.phase === 'over') { sim.restart(); $('pop').className = ''; paintScore(); return; } sim.swing(sw); }

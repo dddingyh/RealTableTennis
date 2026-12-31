@@ -17,7 +17,7 @@ window.__ctl = { S, motion, get sim() { return sim; } };
 function show(id) { for (const e of document.querySelectorAll('.screen')) e.hidden = e.id !== id; }
 function toast(t) { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => { $('toast').hidden = true; }, 1800); }
 for (const [id, k] of [['seg-hand', 'hand'], ['seg-grip', 'grip']]) {
-  const paint = () => { for (const b of $(id).children) { b.classList.toggle('on', b.dataset.v === S[k]); b.setAttribute('aria-pressed', b.dataset.v === S[k]); } if (k === 'grip') $('grip-t').textContent = S.grip === 'pen' ? '直拍：像拿笔一样捏住手机下端，顶端（拍头）朝下。' : '横拍：像握手一样攥住手机下端，顶端是拍头。不懂球就选这个。'; }; paint();
+  const paint = () => { for (const b of $(id).children) { b.classList.toggle('on', b.dataset.v === S[k]); b.setAttribute('aria-pressed', b.dataset.v === S[k]); } if (k === 'grip') $('grip-t').textContent = S.grip === 'pen' ? '直拍：像拿笔一样捏住手机下端，顶端（拍头）朝下。屏幕这面是正手（黑胶皮），背面是反手（红胶皮）。' : '横拍：像握手一样攥住手机下端，顶端是拍头。屏幕这面是正手（黑胶皮），背面是反手（红胶皮）。不懂球就选横拍。'; }; paint();
   $(id).onclick = (e) => { const b = e.target.closest('[data-v]'), v = b && b.dataset.v; if (v) { S[k] = v; save(); paint(); hello(); } };
 }
 
